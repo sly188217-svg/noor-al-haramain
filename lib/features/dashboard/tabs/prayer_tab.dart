@@ -507,7 +507,7 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       await duaPlayer.play(AssetSource('adhan/dua/dua_after_adhan.mp3'));
       await duaPlayer.onPlayerComplete.first;
       await duaPlayer.dispose();
-    } catch (e) { try { await duaPlayer.dispose(); } catch (_) {} }
+    } catch (e) { try { await duaPlayer.dispose(); } catch (_) { debugPrint("⚠️ ignored"); } }
   }
 
   Future<void> _playAdhan(String prayerName) async {
@@ -519,7 +519,7 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       }
       if (mounted) setState(() => _isPlaying = true);
       _showSnack('🔊 تشغيل الأذان لصلاة $prayerName');
-      try { await _audioPlayer.onPlayerComplete.first.timeout(const Duration(minutes: 10)); } catch (_) {}
+      try { await _audioPlayer.onPlayerComplete.first.timeout(const Duration(minutes: 10)); } catch (_) { debugPrint("⚠️ ignored"); }
       if (mounted) setState(() => _isPlaying = false);
       await Future.delayed(const Duration(milliseconds: 500));
       await _playDuaAfterAdhan();

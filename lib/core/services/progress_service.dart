@@ -39,7 +39,7 @@ class ProgressService {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final progress = await getProgress();
-    final key = '${surahNumber}_${ayahNumber}';
+    final key = '${surahNumber}_$ayahNumber';
     progress[key] = {
       'surah': surahNumber,
       'ayah': ayahNumber,

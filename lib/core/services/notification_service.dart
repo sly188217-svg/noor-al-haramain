@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -127,14 +126,61 @@ class NotificationService {
   // ============================================================
   // schedulePrayerNotifications — يقبل Map<String, DateTime>
   // ============================================================
-  static Future<void> schedulePrayerNotifications({
-    required Map<String, DateTime> prayerTimes,
-  }) async {
+  static Future<void> schedulePrayerNotifications([
+    dynamic a1,
+    dynamic a2,
+    dynamic a3,
+    dynamic a4,
+    dynamic a5,
+    dynamic a6,
+    dynamic a7,
+    dynamic a8,
+    dynamic a9,
+    dynamic a10,
+  ]) async {
     if (!_initialized) await initialize();
     try {
-      final muezzin = await getSelectedMuezzin();
+      final args = [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10];
+      final times = <String, DateTime>{};
 
-      for (final entry in prayerTimes.entries) {
+      // الحالة 1: Map<String, DateTime>
+      if (a1 is Map) {
+        for (final e in a1.entries) {
+          if (e.value is DateTime) {
+            times[e.key.toString()] = e.value as DateTime;
+          }
+        }
+      }
+      // الحالة 2: (name1, time1, name2, time2, ...)
+      else if (a1 is String && a2 is DateTime) {
+        var i = 0;
+        while (i + 1 < args.length) {
+          if (args[i] is String && args[i + 1] is DateTime) {
+            times[args[i] as String] = args[i + 1] as DateTime;
+            i += 2;
+          } else {
+            i++;
+          }
+        }
+      }
+      // الحالة 3: (DateTime, DateTime, DateTime, ...)
+      else if (a1 is DateTime) {
+        const defaults = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'sunrise'];
+        var idx = 0;
+        for (final a in args) {
+          if (a is DateTime && idx < defaults.length) {
+            times[defaults[idx++]] = a;
+          }
+        }
+      }
+
+      if (times.isEmpty) {
+        debugPrint('⚠️ schedulePrayerNotifications: no times parsed from args');
+        return;
+      }
+
+      final muezzin = await getSelectedMuezzin();
+      for (final entry in times.entries) {
         final name = entry.key;
         final time = entry.value;
         if (time.isBefore(DateTime.now())) continue;
