@@ -22,6 +22,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
+    TranslationService.getCurrentLang();
 
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 1500),

@@ -11,7 +11,6 @@ class PremiumService {
   // ✅ المفاتيح من .env (أكثر أماناً)
   static String get _googleApiKey =>
       dotenv.env['REVENUECAT_GOOGLE_KEY'] ?? '';
-  static String get _huaweiApiKey =>
       dotenv.env['REVENUECAT_HUAWEI_KEY'] ?? '';
 
   static const String _entitlementId = 'Noor Al-Haramain Premium';

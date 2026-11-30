@@ -86,6 +86,7 @@ class NotificationService {
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
     await android?.requestExactAlarmsPermission();
+    await android?.requestFullScreenIntentPermission();
   }
 
   static void _onTap(NotificationResponse response) {
@@ -95,7 +96,9 @@ class NotificationService {
   }
 
   @pragma('vm:entry-point')
-  static void _onTapBackground(NotificationResponse response) {}
+  static void _onTapBackground(NotificationResponse response) {
+    // لا شيء — المعالجة في المقدمة
+  }
 
   static void _handlePayload(String payload) {
     try {
@@ -124,74 +127,24 @@ class NotificationService {
   }
 
   // ============================================================
-  // schedulePrayerNotifications — يقبل Map<String, DateTime>
+  // ✅ 1) جدولة إشعارات الصلوات
   // ============================================================
-  static Future<void> schedulePrayerNotifications([
-    dynamic a1,
-    dynamic a2,
-    dynamic a3,
-    dynamic a4,
-    dynamic a5,
-    dynamic a6,
-    dynamic a7,
-    dynamic a8,
-    dynamic a9,
-    dynamic a10,
-  ]) async {
+  static Future<void> schedulePrayerNotifications({
+    required Map<String, DateTime> prayerTimes,
+  }) async {
     if (!_initialized) await initialize();
     try {
-      final args = [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10];
-      final times = <String, DateTime>{};
-
-      // الحالة 1: Map<String, DateTime>
-      if (a1 is Map) {
-        for (final e in a1.entries) {
-          if (e.value is DateTime) {
-            times[e.key.toString()] = e.value as DateTime;
-          }
-        }
-      }
-      // الحالة 2: (name1, time1, name2, time2, ...)
-      else if (a1 is String && a2 is DateTime) {
-        var i = 0;
-        while (i + 1 < args.length) {
-          if (args[i] is String && args[i + 1] is DateTime) {
-            times[args[i] as String] = args[i + 1] as DateTime;
-            i += 2;
-          } else {
-            i++;
-          }
-        }
-      }
-      // الحالة 3: (DateTime, DateTime, DateTime, ...)
-      else if (a1 is DateTime) {
-        const defaults = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'sunrise'];
-        var idx = 0;
-        for (final a in args) {
-          if (a is DateTime && idx < defaults.length) {
-            times[defaults[idx++]] = a;
-          }
-        }
-      }
-
-      if (times.isEmpty) {
-        debugPrint('⚠️ schedulePrayerNotifications: no times parsed from args');
-        return;
-      }
-
       final muezzin = await getSelectedMuezzin();
-      for (final entry in times.entries) {
-        final name = entry.key;
+      for (final entry in prayerTimes.entries) {
+        final prayerName = entry.key;
         final time = entry.value;
         if (time.isBefore(DateTime.now())) continue;
-
-        final id = name.hashCode & 0x7fffffff;
+        final id = prayerName.hashCode & 0x7fffffff;
         final timeStr =
             '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-
         await _notifications.zonedSchedule(
           id,
-          'حان وقت $name',
+          'حان وقت $prayerName',
           'الله أكبر — حي على الصلاة',
           tz.TZDateTime.from(time, tz.local),
           NotificationDetails(
@@ -210,7 +163,7 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
-          payload: 'صلاة|$name|$timeStr||$muezzin',
+          payload: 'صلاة|$prayerName|$timeStr||$muezzin',
         );
       }
     } catch (e) {
@@ -219,42 +172,19 @@ class NotificationService {
   }
 
   // ============================================================
-  // showPersistentNotification — يقبل المعاملات المسماة في prayer_tab
+  // ✅ 2) إشعار دائم
   // ============================================================
   static Future<void> showPersistentNotification({
-    String? nextPrayer,
-    DateTime? targetTime,
-    Duration? remaining,
-    String? hijriDate,
-    String? city,
-    String? title,
-    String? body,
+    String title = 'الصلاة القادمة',
+    String body = '',
     int id = _persistentId,
   }) async {
     if (!_initialized) await initialize();
     try {
-      final finalTitle = title ??
-          (nextPrayer != null
-              ? 'الصلاة القادمة: $nextPrayer'
-              : 'الصلاة القادمة');
-
-      String finalBody;
-      if (body != null) {
-        finalBody = body;
-      } else {
-        final parts = <String>[];
-        if (remaining != null) {
-          parts.add('باقي ${remaining.inMinutes} دقيقة');
-        }
-        if (hijriDate != null) parts.add(hijriDate);
-        if (city != null) parts.add(city);
-        finalBody = parts.isEmpty ? 'الصلاة القادمة' : parts.join(' • ');
-      }
-
       await _notifications.show(
         id,
-        finalTitle,
-        finalBody,
+        title,
+        body,
         NotificationDetails(
           android: AndroidNotificationDetails(
             _persistentChannelId,
@@ -268,7 +198,7 @@ class NotificationService {
             showWhen: false,
           ),
         ),
-        payload: finalBody,
+        payload: body,
       );
     } catch (e) {
       debugPrint('⚠️ showPersistentNotification: $e');
@@ -284,23 +214,24 @@ class NotificationService {
   }
 
   // ============================================================
-  // canUseFullScreenIntent — إصدار متوافق (v15/16/17/18)
+  // ✅ 3) canUseFullScreenIntent
   // ============================================================
   static Future<bool> canUseFullScreenIntent() async {
     if (!Platform.isAndroid) return false;
     try {
       final android = _notifications.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
-      if (android == null) return false;
-      // v17+ يدعم canScheduleExactNotifications كبديل متوفر دائمًا
-      final result = await android.canScheduleExactNotifications();
-      return result ?? true;
+      final result = await android?.canUseFullScreenIntent();
+      return result ?? false;
     } catch (e) {
       debugPrint('⚠️ canUseFullScreenIntent: $e');
-      return true;
+      return false;
     }
   }
 
+  // ============================================================
+  // ✅ 4) openFullScreenSettings
+  // ============================================================
   static Future<void> openFullScreenSettings() async {
     if (!Platform.isAndroid) return;
     try {

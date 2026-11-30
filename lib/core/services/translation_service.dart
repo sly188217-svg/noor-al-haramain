@@ -11,20 +11,50 @@ class TranslationService {
     {'code': 'tr', 'name': 'Türkçe', 'flag': '🇹🇷'},
     {'code': 'ur', 'name': 'اردو', 'flag': '🇵🇰'},
     {'code': 'id', 'name': 'Bahasa Indonesia', 'flag': '🇮🇩'},
-    {'code': 'bn', 'name': 'বল', 'flag': '🇧🇩'},
+    {'code': 'bn', 'name': 'বাংলা', 'flag': '🇧🇩'},
     {'code': 'fa', 'name': 'فارسی', 'flag': '🇮🇷'},
     {'code': 'de', 'name': 'Deutsch', 'flag': '🇩🇪'},
     {'code': 'ru', 'name': 'Русский', 'flag': '🇷🇺'},
     {'code': 'zh', 'name': '中文', 'flag': '🇨🇳'},
-    {'code': 'hi', 'name': 'हन्द', 'flag': '🇮🇳'},
+    {'code': 'hi', 'name': 'हिन्दी', 'flag': '🇮🇳'},
     {'code': 'sw', 'name': 'Kiswahili', 'flag': '🇰🇪'},
+    {'code': 'ml', 'name': 'മലയാളം', 'flag': '🇮🇳'},
+    {'code': 'ta', 'name': 'தமிழ்', 'flag': '🇮🇳'},
+    {'code': 'te', 'name': 'తెలుగు', 'flag': '🇮🇳'},
+    {'code': 'so', 'name': 'Soomaali', 'flag': '🇸🇴'},
+    {'code': 'ha', 'name': 'Hausa', 'flag': '🇳🇬'},
+    {'code': 'yo', 'name': 'Yorùbá', 'flag': '🇳🇬'},
+    {'code': 'ig', 'name': 'Igbo', 'flag': '🇳🇬'},
+    {'code': 'am', 'name': 'አማርኛ', 'flag': '🇪🇹'},
+    {'code': 'ps', 'name': 'پښتو', 'flag': '🇦🇫'},
+    {'code': 'ku', 'name': 'Kurdî', 'flag': '🇮🇶'},
+    {'code': 'az', 'name': 'Azərbaycan', 'flag': '🇦🇿'},
+    {'code': 'uz', 'name': 'Oʻzbek', 'flag': '🇺🇿'},
+    {'code': 'kk', 'name': 'Қазақ', 'flag': '🇰🇿'},
+    {'code': 'ms', 'name': 'Bahasa Melayu', 'flag': '🇲🇾'},
+    {'code': 'th', 'name': 'ไทย', 'flag': '🇹🇭'},
+    {'code': 'vi', 'name': 'Tiếng Việt', 'flag': '🇻🇳'},
+    {'code': 'ja', 'name': '日本語', 'flag': '🇯🇵'},
+    {'code': 'ko', 'name': '한국어', 'flag': '🇰🇷'},
+    {'code': 'it', 'name': 'Italiano', 'flag': '🇮🇹'},
+    {'code': 'pt', 'name': 'Português', 'flag': '🇵🇹'},
+    {'code': 'nl', 'name': 'Nederlands', 'flag': '🇳🇱'},
+    {'code': 'pl', 'name': 'Polski', 'flag': '🇵🇱'},
+    {'code': 'uk', 'name': 'Українська', 'flag': '🇺🇦'},
+    {'code': 'ro', 'name': 'Română', 'flag': '🇷🇴'},
+    {'code': 'el', 'name': 'Ελληνικά', 'flag': '🇬🇷'},
+    {'code': 'sv', 'name': 'Svenska', 'flag': '🇸🇪'},
   ];
 
-  static String _cachedLang = 'ar';
+  // ✅ كاش للغة الحالية (لأن getText متزامنة)
+  static String _cachedLang = 'en';
+  static String get cachedLang => _cachedLang;
 
+  // ✅ قاموس نصوص الواجهة — وسّعه حسب مفاتيحك الفعلية
   static const Map<String, Map<String, String>> _uiTexts = {
     'ar': {
       'app_name': 'نور الحرمين',
+      'app_name_full': 'نور الحرمين العالمي',
       'welcome': 'مرحباً بك',
       'loading': 'جاري التحميل...',
       'error': 'حدث خطأ',
@@ -38,9 +68,16 @@ class TranslationService {
       'asr': 'العصر',
       'maghrib': 'المغرب',
       'isha': 'العشاء',
+      'next_prayer': 'الصلاة القادمة',
+      'remaining': 'المتبقي',
+      'home': 'الرئيسية',
+      'kids': 'الأطفال',
+      'recitation': 'التلاوة',
+      'read_with_me': 'اقرأ معي',
     },
     'en': {
       'app_name': 'Noor Al Haramain',
+      'app_name_full': 'Noor Al Haramain Global',
       'welcome': 'Welcome',
       'loading': 'Loading...',
       'error': 'An error occurred',
@@ -54,12 +91,18 @@ class TranslationService {
       'asr': 'Asr',
       'maghrib': 'Maghrib',
       'isha': 'Isha',
+      'next_prayer': 'Next Prayer',
+      'remaining': 'Remaining',
+      'home': 'Home',
+      'kids': 'Kids',
+      'recitation': 'Recitation',
+      'read_with_me': 'Read With Me',
     },
   };
 
   static Future<String> getCurrentLang() async {
     final prefs = await SharedPreferences.getInstance();
-    final lang = prefs.getString('translation_lang') ?? 'ar';
+    final lang = prefs.getString('translation_lang') ?? 'en';
     _cachedLang = lang;
     return lang;
   }
@@ -70,23 +113,10 @@ class TranslationService {
     _cachedLang = code;
   }
 
-  /// ✅ يستقبل معاملًا ثانيًا اختياريًا (langCode أو fallback)
-  static String getText(String key, [dynamic second]) {
-    String? langCode;
-    String? fallback;
-    if (second is String) {
-      if (_uiTexts.containsKey(second)) {
-        langCode = second;
-      } else {
-        fallback = second;
-      }
-    }
+  /// ✅ الدالة المفقودة (متزامنة) — يستدعيها dashboard_screen و splash_screen
+  static String getText(String key, {String? langCode}) {
     final lang = langCode ?? _cachedLang;
-    return _uiTexts[lang]?[key]
-        ?? _uiTexts['en']?[key]
-        ?? _uiTexts['ar']?[key]
-        ?? fallback
-        ?? key;
+    return _uiTexts[lang]?[key] ?? _uiTexts['en']?[key] ?? _uiTexts['ar']?[key] ?? key;
   }
 
   static Future<String?> getAyahTranslation({
@@ -104,7 +134,9 @@ class TranslationService {
         return data['data']['text'] as String?;
       }
       return null;
-    } catch (_) {
+    } catch (e) {
+      // ignore: avoid_print
+      print('getAyahTranslation error: $e');
       return null;
     }
   }

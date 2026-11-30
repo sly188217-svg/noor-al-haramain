@@ -72,7 +72,7 @@ android {
 
     defaultConfig {
         applicationId "com.apexsec.noor_al_haramain_global"
-        minSdkVersion 24
+        minSdkVersion flutter.minSdkVersion
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
