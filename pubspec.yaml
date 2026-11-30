@@ -86,7 +86,6 @@ dependencies:
   path_provider: ^2.1.5
   path: ^1.8.0
   android_intent_plus: ^6.1.0
-  flutter_secure_storage: ^11.2.0
   safe_device: ^1.4.1
   crypto: ^3.0.7
   pointycastle: ^3.9.1
