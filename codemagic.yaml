@@ -1,133 +1,82 @@
-# ============================================================
-#  Codemagic CI/CD — Noor Al Haramain Global (Secure Build)
-# ============================================================
-
 workflows:
-
+  # ═══════════════════════════════════════════════════════════
+  # 🤖 Android Build (APK Split + AAB) — مع تشويش الكود
+  # ═══════════════════════════════════════════════════════════
   android-workflow:
-    name: Android (Legacy Alias)
-    max_build_duration: 120
-    instance_type: linux_x2
+    name: Build Android (APK + AAB) — Obfuscated
+    max_build_duration: 60
+    instance_type: mac_mini_m2
     environment:
       flutter: stable
       java: 17
-      android_signing:
-        - noor_keystore
       groups:
-        - noor_secrets
-      vars:
-        PACKAGE_NAME: "com.apexsec.noor_al_haramain_global"
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: "main"
-          include: true
-          source: true
-    scripts:
-      - name: Create assets/.env
-        script: |
-          mkdir -p assets
-          echo "$ENV_FILE" > assets/.env
-      - name: Get Flutter packages
-        script: flutter pub get
-      - name: Build signed APK
-        script: |
-          flutter build apk --release --split-per-abi \
-            --obfuscate \
-            --split-debug-info=build/debug-info/apk \
-            --build-name=$(($BUILD_NUMBER)).0.0 \
-            --build-number=$BUILD_NUMBER
-      - name: Build signed AAB
-        script: |
-          flutter build appbundle --release \
-            --obfuscate \
-            --split-debug-info=build/debug-info/aab \
-            --build-name=$(($BUILD_NUMBER)).0.0 \
-            --build-number=$BUILD_NUMBER
-    artifacts:
-      - build/app/outputs/flutter-apk/*.apk
-      - build/app/outputs/bundle/release/*.aab
-      - build/debug-info/**
-
-
-  android-release:
-    name: Android Release (Signed + Obfuscated)
-    max_build_duration: 120
-    instance_type: linux_x2
-
-    environment:
-      flutter: stable
-      java: 17
-      android_signing:
-        - noor_keystore
-      groups:
-        - noor_secrets
-      vars:
-        PACKAGE_NAME: "com.apexsec.noor_al_haramain_global"
-
+        - Noor Al-Haramain
     cache:
       cache_paths:
         - ~/.pub-cache
         - ~/.gradle/caches
-
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: "main"
-          include: true
-          source: true
-        - pattern: "release/*"
-          include: true
-
     scripts:
-      - name: Create assets/.env
+      # 1) إنشاء assets/.env
+      - name: Create assets/.env file
         script: |
-          mkdir -p assets
-          if [ -z "$ENV_FILE" ]; then
-            echo "❌ ENV_FILE missing"; exit 1
-          fi
-          echo "$ENV_FILE" > assets/.env
+          mkdir -p $CM_BUILD_DIR/assets
+          echo "$ENV_FILE" > $CM_BUILD_DIR/assets/.env
           echo "✅ assets/.env created"
+          ls -lh $CM_BUILD_DIR/assets/.env
+          echo "📋 محتوى الملف (مخفي):"
+          sed 's/gsk_.*/gsk_***HIDDEN***/' $CM_BUILD_DIR/assets/.env
 
-      - name: Verify security config
+      # 2) فك تشفير Keystore
+      - name: Decode keystore
         script: |
-          echo "═══ minSdkVersion ═══"
-          grep minSdkVersion android/app/build.gradle*
-          echo "═══ R8/ProGuard ═══"
-          grep -E "minifyEnabled|shrinkResources|proguardFiles" android/app/build.gradle*
-          echo "═══ AppCheck provider ═══"
-          grep -E "playIntegrity|AndroidProvider" lib/main.dart || true
-          echo "═══ Trusted Entitlements ═══"
-          grep -E "entitlementVerificationMode" lib/core/services/premium_service.dart || true
-          echo "═══ flutter analyze ═══"
-          flutter analyze || true
+          mkdir -p $CM_BUILD_DIR/android/app
+          echo "$KEYSTORE_BASE64" > /tmp/ks.b64
+          base64 -di /tmp/ks.b64 > $CM_BUILD_DIR/android/app/noor-release.jks 2>/tmp/b64err.log || true
+          cat /tmp/b64err.log
+          ls -lh $CM_BUILD_DIR/android/app/noor-release.jks
+          file $CM_BUILD_DIR/android/app/noor-release.jks
 
+      # 3) إنشاء key.properties
+      - name: Create key.properties
+        script: |
+          cat > $CM_BUILD_DIR/android/key.properties << KEYEOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=noor-release.jks
+          KEYEOF
+          echo "✅ key.properties created"
+
+      # 4) تحميل الحزم
       - name: Get Flutter packages
-        script: flutter pub get
-
-      - name: Build signed APK (split per ABI + obfuscated)
         script: |
+          cd $CM_BUILD_DIR
+          flutter pub get
+
+      # 5) بناء APK مقسم + مشوّش
+      - name: Build APK (Split per ABI + Obfuscated)
+        script: |
+          cd $CM_BUILD_DIR
           flutter build apk --release --split-per-abi \
             --obfuscate \
-            --split-debug-info=build/debug-info/apk \
-            --build-name=$(($BUILD_NUMBER)).0.0 \
-            --build-number=$BUILD_NUMBER
+            --split-debug-info=build/debug-info/apk
+          echo "✅ APKs created"
+          ls -lh $CM_BUILD_DIR/build/app/outputs/flutter-apk/
 
-      - name: Build signed AAB (obfuscated)
+      # 6) بناء AAB مشوّش
+      - name: Build AAB (Obfuscated)
         script: |
+          cd $CM_BUILD_DIR
           flutter build appbundle --release \
             --obfuscate \
-            --split-debug-info=build/debug-info/aab \
-            --build-name=$(($BUILD_NUMBER)).0.0 \
-            --build-number=$BUILD_NUMBER
+            --split-debug-info=build/debug-info/aab
+          echo "✅ AAB created"
+          ls -lh $CM_BUILD_DIR/build/app/outputs/bundle/release/
 
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
       - build/app/outputs/bundle/release/*.aab
       - build/debug-info/**
-
     publishing:
       email:
         recipients:
@@ -136,59 +85,89 @@ workflows:
           success: true
           failure: true
 
-  android-publish-play:
-    name: Publish to Google Play (Internal)
+  # ═══════════════════════════════════════════════════════════
+  # 🍎 iOS Build (IPA)
+  # ═══════════════════════════════════════════════════════════
+  ios-workflow:
+    name: Build iOS IPA
     max_build_duration: 120
-    instance_type: linux_x2
-
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic_apple_key
     environment:
       flutter: stable
-      java: 17
-      android_signing:
-        - noor_keystore
+      xcode: latest
+      cocoapods: default
       groups:
-        - noor_secrets
-        - google_play
-      vars:
-        PACKAGE_NAME: "com.apexsec.noor_al_haramain_global"
-        GOOGLE_PLAY_TRACK: "internal"
-
+        - Noor Al-Haramain
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.apexsec.noorAlHaramainGlobal
+    cache:
+      cache_paths:
+        - ~/.pub-cache
+        - ~/Library/Caches/CocoaPods
     triggering:
       events:
-        - tag
-      tag_patterns:
-        - pattern: "v*"
+        - push
+      branch_patterns:
+        - pattern: main
           include: true
-
     scripts:
-      - name: Create assets/.env
+      # 1) إنشاء assets/.env
+      - name: Create assets/.env file
         script: |
-          mkdir -p assets
-          echo "$ENV_FILE" > assets/.env
+          mkdir -p $CM_BUILD_DIR/assets
+          echo "$ENV_FILE" > $CM_BUILD_DIR/assets/.env
+          echo "✅ assets/.env created"
+          ls -lh $CM_BUILD_DIR/assets/.env
 
+      # 2) إعداد Firebase (iOS)
+      - name: Setup Firebase config (iOS)
+        script: |
+          echo "$GOOGLE_SERVICES_PLIST_IOS" | base64 -d > $CM_BUILD_DIR/ios/Runner/GoogleService-Info.plist
+          echo "✅ GoogleService-Info.plist created"
+          ls -lh $CM_BUILD_DIR/ios/Runner/GoogleService-Info.plist
+
+      # 3) تحميل الحزم
       - name: Get Flutter packages
-        script: flutter pub get
-
-      - name: Build signed AAB (obfuscated)
         script: |
-          flutter build appbundle --release \
+          cd $CM_BUILD_DIR
+          flutter pub get
+
+      # 4) تثبيت Pods (إن وُجد Podfile)
+      - name: Install pods
+        script: |
+          cd $CM_BUILD_DIR/ios
+          if [ -f Podfile ]; then
+            pod install
+          else
+            echo "⚠️ No Podfile — using Swift Package Manager"
+          fi
+
+      # 5) إعداد التوقيع
+      - name: Set up code signing
+        script: |
+          xcode-project use-profiles
+
+      # 6) بناء iOS IPA مشوّش
+      - name: Build iOS IPA (Obfuscated)
+        script: |
+          cd $CM_BUILD_DIR
+          flutter build ipa --release \
             --obfuscate \
-            --split-debug-info=build/debug-info/aab \
-            --build-name=$(($BUILD_NUMBER)).0.0 \
-            --build-number=$BUILD_NUMBER
+            --split-debug-info=build/debug-info/ios \
+            --export-options-plist=/Users/builder/export_options.plist
 
-      - name: Publish to Google Play
+      # 7) التحقق من IPA
+      - name: Verify IPA
         script: |
-          google-play upload \
-            --package-name "$PACKAGE_NAME" \
-            --aab "build/app/outputs/bundle/release/app-release.aab" \
-            --track "$GOOGLE_PLAY_TRACK" \
-            --release-status "completed" \
-            --json-key "$GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"
+          ls -lh $CM_BUILD_DIR/build/ios/ipa/ || true
 
     artifacts:
-      - build/app/outputs/bundle/release/*.aab
-
+      - build/ios/ipa/*.ipa
+      - build/debug-info/ios/**
+      - /tmp/xcodebuild_logs/*.log
     publishing:
       email:
         recipients:
