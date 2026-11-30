@@ -4,6 +4,53 @@
 
 workflows:
 
+  android-workflow:
+    name: Android (Legacy Alias)
+    max_build_duration: 120
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+      java: 17
+      android_signing:
+        - noor_keystore
+      groups:
+        - noor_secrets
+      vars:
+        PACKAGE_NAME: "com.apexsec.noor_al_haramain_global"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: "main"
+          include: true
+          source: true
+    scripts:
+      - name: Create assets/.env
+        script: |
+          mkdir -p assets
+          echo "$ENV_FILE" > assets/.env
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Build signed APK
+        script: |
+          flutter build apk --release --split-per-abi \
+            --obfuscate \
+            --split-debug-info=build/debug-info/apk \
+            --build-name=$(($BUILD_NUMBER)).0.0 \
+            --build-number=$BUILD_NUMBER
+      - name: Build signed AAB
+        script: |
+          flutter build appbundle --release \
+            --obfuscate \
+            --split-debug-info=build/debug-info/aab \
+            --build-name=$(($BUILD_NUMBER)).0.0 \
+            --build-number=$BUILD_NUMBER
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+      - build/app/outputs/bundle/release/*.aab
+      - build/debug-info/**
+
+
   android-release:
     name: Android Release (Signed + Obfuscated)
     max_build_duration: 120
