@@ -22,6 +22,9 @@ class SettingsTab extends StatefulWidget {
 }
 
 class _SettingsTabState extends State<SettingsTab> with SingleTickerProviderStateMixin {
+
+  // ignore: unused_field
+  String _searchQuery = '';
   late TabController _tabController;
 
   static const Color _primary = Color(0xFF4A90E2);

@@ -185,7 +185,7 @@ class _SplashScreenState extends State<SplashScreen>
                                       shape: BoxShape.circle,
                                       border: Border.all(
                                         color: const Color(0xFF4A90E2)
-                                            .withOpacity(0.4),
+                                            .withValues(alpha: 0.4),
                                         width: 1,
                                       ),
                                     ),
@@ -268,10 +268,10 @@ class _SplashScreenState extends State<SplashScreen>
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4A90E2).withOpacity(0.08),
+                          color: const Color(0xFF4A90E2).withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(30),
                           border: Border.all(
-                            color: const Color(0xFF4A90E2).withOpacity(0.4),
+                            color: const Color(0xFF4A90E2).withValues(alpha: 0.4),
                             width: 0.8,
                           ),
                         ),
@@ -371,7 +371,7 @@ class _SplashScreenState extends State<SplashScreen>
                     Container(
                       width: 60,
                       height: 1,
-                      color: const Color(0xFF4A90E2).withOpacity(0.3),
+                      color: const Color(0xFF4A90E2).withValues(alpha: 0.3),
                     ),
                     const SizedBox(height: 12),
                     const Text(
@@ -406,7 +406,7 @@ class _SplashScreenState extends State<SplashScreen>
     return Container(
       width: 40,
       height: 1,
-      color: const Color(0xFF4A90E2).withOpacity(0.5),
+      color: const Color(0xFF4A90E2).withValues(alpha: 0.5),
     );
   }
 }
@@ -418,7 +418,7 @@ class _IslamicPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF4A90E2).withOpacity(0.05)
+      ..color = const Color(0xFF4A90E2).withValues(alpha: 0.05)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 

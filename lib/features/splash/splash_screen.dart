@@ -92,10 +92,10 @@ class _SplashScreenState extends State<SplashScreen>
               height: 200,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF4A90E2).withOpacity(0.05),
+                color: const Color(0xFF4A90E2).withValues(alpha: 0.05),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF4A90E2).withOpacity(0.2),
+                    color: const Color(0xFF4A90E2).withValues(alpha: 0.2),
                     blurRadius: 80,
                     spreadRadius: 40,
                   ),
@@ -111,10 +111,10 @@ class _SplashScreenState extends State<SplashScreen>
               height: 300,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF4A90E2).withOpacity(0.04),
+                color: const Color(0xFF4A90E2).withValues(alpha: 0.04),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF4A90E2).withOpacity(0.15),
+                    color: const Color(0xFF4A90E2).withValues(alpha: 0.15),
                     blurRadius: 100,
                     spreadRadius: 50,
                   ),
@@ -137,7 +137,7 @@ class _SplashScreenState extends State<SplashScreen>
                       decoration: BoxDecoration(
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF4A90E2).withOpacity(0.5),
+                            color: const Color(0xFF4A90E2).withValues(alpha: 0.5),
                             blurRadius: 30,
                             spreadRadius: 5,
                           ),
@@ -165,7 +165,7 @@ class _SplashScreenState extends State<SplashScreen>
                               color: const Color(0xFF4A90E2), width: 2.5),
                           boxShadow: [
                             BoxShadow(
-                                color: const Color(0xFF4A90E2).withOpacity(0.4),
+                                color: const Color(0xFF4A90E2).withValues(alpha: 0.4),
                                 blurRadius: 20,
                                 spreadRadius: 2)
                           ],
@@ -262,14 +262,14 @@ class _SplashScreenState extends State<SplashScreen>
                           Text(
                             'For Muslims Everywhere 🌍',
                             style: TextStyle(
-                                color: const Color(0xFF4A90E2).withOpacity(0.3),
+                                color: const Color(0xFF4A90E2).withValues(alpha: 0.3),
                                 fontSize: 9,
                                 letterSpacing: 2),
                           ),
                           const SizedBox(height: 8),
                           Text('v1.0.0',
                               style: TextStyle(
-                                  color: Color(0xFF0B132B).withOpacity(0.1),
+                                  color: Color(0xFF0B132B).withValues(alpha: 0.1),
                                   fontSize: 8)),
                         ],
                       ),

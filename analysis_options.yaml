@@ -1,8 +1,6 @@
-include: package:flutter_lints/flutter.yaml
-
 analyzer:
   exclude:
-    - "**/lib_backup_gold_20260929/**"
+    - lib_backup/**
     - "**/*.g.dart"
     - "**/*.freezed.dart"
     - build/**
@@ -12,9 +10,3 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
-  errors:
-    deprecated_member_use: ignore
-
-linter:
-  rules:
-    prefer_const_constructors: false

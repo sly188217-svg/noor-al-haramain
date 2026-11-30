@@ -46,11 +46,9 @@ class TranslationService {
     {'code': 'sv', 'name': 'Svenska', 'flag': '🇸🇪'},
   ];
 
-  // ✅ كاش للغة الحالية (لأن getText متزامنة)
-  static String _cachedLang = 'en';
+  static String _cachedLang = 'ar';
   static String get cachedLang => _cachedLang;
 
-  // ✅ قاموس نصوص الواجهة — وسّعه حسب مفاتيحك الفعلية
   static const Map<String, Map<String, String>> _uiTexts = {
     'ar': {
       'app_name': 'نور الحرمين',
@@ -59,6 +57,8 @@ class TranslationService {
       'loading': 'جاري التحميل...',
       'error': 'حدث خطأ',
       'retry': 'إعادة المحاولة',
+      'preparing': 'جاري التحضير...',
+      'for_muslims': 'للمسلمين حول العالم',
       'prayer_times': 'أوقات الصلاة',
       'quran': 'القرآن الكريم',
       'adhan': 'الأذان',
@@ -74,6 +74,12 @@ class TranslationService {
       'kids': 'الأطفال',
       'recitation': 'التلاوة',
       'read_with_me': 'اقرأ معي',
+      'nav_prayer': 'الصلاة',
+      'nav_quran': 'القرآن',
+      'nav_library': 'المكتبة',
+      'nav_azkar': 'الأذكار',
+      'nav_ai': 'المساعد',
+      'nav_settings': 'الإعدادات',
     },
     'en': {
       'app_name': 'Noor Al Haramain',
@@ -82,6 +88,8 @@ class TranslationService {
       'loading': 'Loading...',
       'error': 'An error occurred',
       'retry': 'Retry',
+      'preparing': 'Preparing...',
+      'for_muslims': 'For Muslims Worldwide',
       'prayer_times': 'Prayer Times',
       'quran': 'The Holy Quran',
       'adhan': 'Adhan',
@@ -97,12 +105,18 @@ class TranslationService {
       'kids': 'Kids',
       'recitation': 'Recitation',
       'read_with_me': 'Read With Me',
+      'nav_prayer': 'Prayer',
+      'nav_quran': 'Quran',
+      'nav_library': 'Library',
+      'nav_azkar': 'Azkar',
+      'nav_ai': 'Assistant',
+      'nav_settings': 'Settings',
     },
   };
 
   static Future<String> getCurrentLang() async {
     final prefs = await SharedPreferences.getInstance();
-    final lang = prefs.getString('translation_lang') ?? 'en';
+    final lang = prefs.getString('translation_lang') ?? 'ar';
     _cachedLang = lang;
     return lang;
   }
@@ -113,10 +127,12 @@ class TranslationService {
     _cachedLang = code;
   }
 
-  /// ✅ الدالة المفقودة (متزامنة) — يستدعيها dashboard_screen و splash_screen
-  static String getText(String key, {String? langCode}) {
-    final lang = langCode ?? _cachedLang;
-    return _uiTexts[lang]?[key] ?? _uiTexts['en']?[key] ?? _uiTexts['ar']?[key] ?? key;
+  /// ✅ التوقيع الصحيح: (String lang, String key) — موقعي
+  static String getText(String lang, String key) {
+    return _uiTexts[lang]?[key]
+        ?? _uiTexts['en']?[key]
+        ?? _uiTexts['ar']?[key]
+        ?? key;
   }
 
   static Future<String?> getAyahTranslation({

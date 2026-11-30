@@ -479,14 +479,14 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
         return;
       }
       if (mounted) setState(() => _isPlaying = true);
-      try { await _audioPlayer.onPlayerComplete.first.timeout(const Duration(minutes: 10)); } catch (timeoutError) {}
+      try { await _audioPlayer.onPlayerComplete.first.timeout(const Duration(minutes: 10)); } catch (timeoutError) { debugPrint('⚠️ audio timeout: $timeoutError'); }
       if (mounted) setState(() => _isPlaying = false);
       await Future.delayed(const Duration(milliseconds: 800));
       await _playDuaAfterAdhan();
       _scheduleIqama(prayerName);
     } catch (e) {
       if (mounted) setState(() => _isPlaying = false);
-      try { await _playDuaAfterAdhan(); } catch (duaError) {}
+      try { await _playDuaAfterAdhan(); } catch (duaError) { debugPrint('⚠️ dua error: $duaError'); }
     }
   }
 

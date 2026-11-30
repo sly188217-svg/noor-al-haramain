@@ -1438,7 +1438,7 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
               title: const Text('إظهار الترجمة',
                   style: TextStyle(color: _inkColor)),
               value: _showTranslation,
-              activeColor: _goldColor,
+              activeThumbColor: _goldColor,
               onChanged: (v) async {
                 setState(() => _showTranslation = v);
                 await _saveQuickPref('show_translation', v);

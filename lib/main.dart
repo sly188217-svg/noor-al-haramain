@@ -27,18 +27,15 @@ ThemeData _buildDarkTheme() {
     scaffoldBackgroundColor: const Color(0xFF0B132B),
     canvasColor: const Color(0xFF0B132B),
     cardColor: const Color(0xFF1C2541),
-    dialogBackgroundColor: const Color(0xFF1C2541),
     dividerColor: Colors.white12,
     fontFamily: 'Amiri',
     colorScheme: const ColorScheme.dark(
       primary: Color(0xFF4A90E2),
       secondary: Color(0xFF2E5C8A),
       surface: Color(0xFF1C2541),
-      background: Color(0xFF0B132B),
       onPrimary: Colors.white,
       onSecondary: Colors.white,
       onSurface: Colors.white,
-      onBackground: Colors.white,
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Color(0xFF1C2541),

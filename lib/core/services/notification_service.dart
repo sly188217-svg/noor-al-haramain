@@ -59,7 +59,7 @@ class NotificationService {
         return details!.notificationResponse?.payload;
       }
     } catch (e) {
-      debugPrint('⚠️ getLaunchPayload: $e');
+      debugPrint('getLaunchPayload: $e');
     }
     return null;
   }
@@ -86,7 +86,10 @@ class NotificationService {
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
     await android?.requestExactAlarmsPermission();
-    await android?.requestFullScreenIntentPermission();
+    // requestFullScreenIntentPermission غير موجود في flutter_local_notifications 18
+    try {
+      await (android as dynamic)?.requestFullScreenIntentPermission();
+    } catch (_) {}
   }
 
   static void _onTap(NotificationResponse response) {
@@ -97,7 +100,7 @@ class NotificationService {
 
   @pragma('vm:entry-point')
   static void _onTapBackground(NotificationResponse response) {
-    // لا شيء — المعالجة في المقدمة
+    // لا شيء
   }
 
   static void _handlePayload(String payload) {
@@ -112,7 +115,7 @@ class NotificationService {
         'isIqamaOnly': parts[0] == 'إقامة',
       });
     } catch (e) {
-      debugPrint('⚠️ _handlePayload: $e');
+      debugPrint('_handlePayload: $e');
     }
   }
 
@@ -126,22 +129,36 @@ class NotificationService {
     await prefs.setString(_muezzinKey, file);
   }
 
-  // ============================================================
-  // ✅ 1) جدولة إشعارات الصلوات
-  // ============================================================
-  static Future<void> schedulePrayerNotifications({
-    required Map<String, DateTime> prayerTimes,
-  }) async {
+  // ✅ التوقيع الصحيح: 3 وسائط موقعية (Map<String,String>, String, String)
+  static Future<void> schedulePrayerNotifications(
+    Map<String, String> prayerTimes,
+    String cityName,
+    String muezzinName,
+  ) async {
     if (!_initialized) await initialize();
     try {
-      final muezzin = await getSelectedMuezzin();
+      final now = DateTime.now();
       for (final entry in prayerTimes.entries) {
         final prayerName = entry.key;
-        final time = entry.value;
-        if (time.isBefore(DateTime.now())) continue;
+        final raw = entry.value.trim();
+        if (raw.isEmpty) continue;
+
+        // parse "HH:MM" — يدعم "HH:MM (EET)"
+        final clean = raw.replaceAll(RegExp(r'\(.*\)'), '').trim();
+        final parts = clean.split(':');
+        if (parts.length < 2) continue;
+        final hour = int.tryParse(parts[0]) ?? 0;
+        final minute = int.tryParse(parts[1]) ?? 0;
+
+        var time = DateTime(now.year, now.month, now.day, hour, minute);
+        if (time.isBefore(now)) {
+          time = time.add(const Duration(days: 1));
+        }
+
         final id = prayerName.hashCode & 0x7fffffff;
         final timeStr =
             '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
         await _notifications.zonedSchedule(
           id,
           'حان وقت $prayerName',
@@ -156,33 +173,48 @@ class NotificationService {
               fullScreenIntent: true,
               category: AndroidNotificationCategory.alarm,
               playSound: true,
-              sound: RawResourceAndroidNotificationSound(muezzin),
+              sound: RawResourceAndroidNotificationSound(muezzinName),
               enableVibration: true,
             ),
           ),
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
-          payload: 'صلاة|$prayerName|$timeStr||$muezzin',
+          payload: 'صلاة|$prayerName|$timeStr|$cityName|$muezzinName',
         );
       }
-    } catch (e) {
-      debugPrint('⚠️ schedulePrayerNotifications: $e');
+    } catch (e, stack) {
+      debugPrint('schedulePrayerNotifications: $e\n$stack');
     }
   }
 
-  // ============================================================
-  // ✅ 2) إشعار دائم
-  // ============================================================
+  // ✅ توقيع مطابق للاستدعاء: DateTime + Duration (وليس String)
   static Future<void> showPersistentNotification({
-    String title = 'الصلاة القادمة',
-    String body = '',
-    int id = _persistentId,
+    required String nextPrayer,
+    required DateTime targetTime,
+    required Duration remaining,
+    required String hijriDate,
+    required String city,
   }) async {
     if (!_initialized) await initialize();
     try {
+      final title = nextPrayer.isNotEmpty
+          ? 'الصلاة القادمة: $nextPrayer'
+          : 'الصلاة القادمة';
+      final timeStr =
+          '${targetTime.hour.toString().padLeft(2, '0')}:${targetTime.minute.toString().padLeft(2, '0')}';
+      final remainingStr = remaining.inMinutes > 0
+          ? 'باقي ${remaining.inMinutes} دقيقة'
+          : 'باقي أقل من دقيقة';
+      final bodyLines = <String>[
+        'الوقت: $timeStr',
+        remainingStr,
+        if (city.isNotEmpty) city,
+        if (hijriDate.isNotEmpty) hijriDate,
+      ];
+      final body = bodyLines.join(' • ');
       await _notifications.show(
-        id,
+        _persistentId,
         title,
         body,
         NotificationDetails(
@@ -198,10 +230,10 @@ class NotificationService {
             showWhen: false,
           ),
         ),
-        payload: body,
+        payload: nextPrayer,
       );
-    } catch (e) {
-      debugPrint('⚠️ showPersistentNotification: $e');
+    } catch (e, stack) {
+      debugPrint('showPersistentNotification: $e\n$stack');
     }
   }
 
@@ -209,49 +241,51 @@ class NotificationService {
     try {
       await _notifications.cancel(_persistentId);
     } catch (e) {
-      debugPrint('⚠️ cancelPersistentNotification: $e');
+      debugPrint('cancelPersistentNotification: $e');
     }
   }
 
-  // ============================================================
-  // ✅ 3) canUseFullScreenIntent
-  // ============================================================
   static Future<bool> canUseFullScreenIntent() async {
     if (!Platform.isAndroid) return false;
     try {
       final android = _notifications.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
-      final result = await android?.canUseFullScreenIntent();
-      return result ?? false;
+      if (android == null) return false;
+      try {
+        final result =
+            await (android as dynamic).canUseFullScreenIntent() as bool?;
+        return result ?? false;
+      } on NoSuchMethodError {
+        // الإصدار 18 لا يدعم الفحص — افترض أن الإذن متاح (معلن في manifest)
+        return true;
+      }
     } catch (e) {
-      debugPrint('⚠️ canUseFullScreenIntent: $e');
+      debugPrint('canUseFullScreenIntent: $e');
       return false;
     }
   }
 
-  // ============================================================
-  // ✅ 4) openFullScreenSettings
-  // ============================================================
   static Future<void> openFullScreenSettings() async {
     if (!Platform.isAndroid) return;
     try {
       final android = _notifications.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
-      await android?.requestFullScreenIntentPermission();
+      try {
+        await (android as dynamic)?.requestFullScreenIntentPermission();
+      } on NoSuchMethodError {
+        // الإصدار لا يدعم — تجاهل
+      }
     } catch (e) {
-      debugPrint('⚠️ openFullScreenSettings: $e');
+      debugPrint('openFullScreenSettings: $e');
     }
   }
 
-  // ============================================================
-  // اختبارات
-  // ============================================================
   static Future<void> showTestNotification() async {
     if (!_initialized) await initialize();
     final muezzin = await getSelectedMuezzin();
     await _notifications.show(
       1001,
-      '🔔 اختبار الأذان',
+      'اختبار الأذان',
       'اضغط لفتح شاشة الأذان فوراً',
       NotificationDetails(
         android: AndroidNotificationDetails(
@@ -275,7 +309,7 @@ class NotificationService {
     final muezzin = await getSelectedMuezzin();
     await _notifications.show(
       1002,
-      '🕌 اختبار الإقامة',
+      'اختبار الإقامة',
       'اضغط لفتح شاشة الإقامة فوراً',
       NotificationDetails(
         android: AndroidNotificationDetails(

@@ -11,6 +11,9 @@ class PremiumService {
   // ✅ المفاتيح من .env (أكثر أماناً)
   static String get _googleApiKey =>
       dotenv.env['REVENUECAT_GOOGLE_KEY'] ?? '';
+  // ignore: unused_element
+  // ignore: unused_element
+  static String get _huaweiApiKey =>
       dotenv.env['REVENUECAT_HUAWEI_KEY'] ?? '';
 
   static const String _entitlementId = 'Noor Al-Haramain Premium';
@@ -84,7 +87,7 @@ class PremiumService {
 
   static Future<PurchaseResult> purchase(Package package) async {
     try {
-      final result = await Purchases.purchasePackage(package);
+      final result = await Purchases.purchase(PurchaseParams.package(package));
       final isActive = result.customerInfo
               .entitlements.active[_entitlementId]?.isActive ??
           false;
