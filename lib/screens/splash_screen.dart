@@ -168,7 +168,7 @@ class _SplashScreenState extends State<SplashScreen>
                               boxShadow: [
                                 BoxShadow(
                                   color: const Color(0xFF4A90E2)
-                                      .withOpacity(_goldGlow.value * 0.5),
+                                      .withValues(alpha: _goldGlow.value * 0.5),
                                   blurRadius: 60,
                                   spreadRadius: 15,
                                 ),
@@ -351,7 +351,7 @@ class _SplashScreenState extends State<SplashScreen>
                     return Icon(
                       Icons.nightlight_round,
                       color: const Color(0xFF4A90E2)
-                          .withOpacity(0.7 + _goldGlow.value * 0.3),
+                          .withValues(alpha: 0.7 + _goldGlow.value * 0.3),
                       size: 45,
                     );
                   },

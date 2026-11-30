@@ -194,8 +194,10 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       }
       _showSnack('📍 جاري تحديد موقعك...');
       final Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-        timeLimit: const Duration(seconds: 30),
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 30),
+        ),
       );
       String city = 'موقعك';
       try {

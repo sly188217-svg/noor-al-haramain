@@ -151,7 +151,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         controller: _scrollController,
         padding: const EdgeInsets.all(12),
         itemCount: _items.length,
-        scrollCacheExtent: 5000,
+        // ignore: deprecated_member_use
+        cacheExtent: 5000,
         itemBuilder: (context, index) {
           return _buildItemCard(_items[index], index + 1);
         },
