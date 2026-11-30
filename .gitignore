@@ -62,3 +62,5 @@ build/
 .dart_tool/
 *.apk
 *.aab
+*.bak
+lib_backup_*/
