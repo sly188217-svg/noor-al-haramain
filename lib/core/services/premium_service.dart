@@ -38,7 +38,9 @@ class PremiumService {
       await Purchases.setLogLevel(
           kDebugMode ? LogLevel.debug : LogLevel.error);
 
-      await Purchases.configure(PurchasesConfiguration(apiKey));
+      final config = PurchasesConfiguration(apiKey)
+        ..entitlementVerificationMode = EntitlementVerificationMode.informational;
+      await Purchases.configure(config);
 
       _isInitialized = true;
       debugPrint('✅ RevenueCat initialized');

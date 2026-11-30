@@ -97,8 +97,12 @@ Future<void> main() async {
   }
   try {
     await FirebaseAppCheck.instance.activate(
-      androidProvider: AndroidProvider.debug,
-      appleProvider: AppleProvider.debug,
+      androidProvider: kDebugMode
+          ? AndroidProvider.debug
+          : AndroidProvider.playIntegrity,
+      appleProvider: kDebugMode
+          ? AppleProvider.debug
+          : AppleProvider.deviceCheck,
     );
   } catch (e, stack) {
     debugPrint('⚠️ AppCheck.activate failed: $e\n$stack');
