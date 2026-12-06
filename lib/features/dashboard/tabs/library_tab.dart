@@ -236,7 +236,8 @@ class _LibraryTabState extends State<LibraryTab> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: LuxuryGlassCard(
                           padding: const EdgeInsets.all(12),
-                          child: ListTile(
+                          child: Material(color: Colors.transparent, child: ListTile(
+                            tileColor: Colors.transparent,
                             contentPadding: EdgeInsets.zero,
                             leading: Container(
                               width: 50,

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -331,13 +332,28 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
     }
   }
 
+
+  Future<bool> _hasInternetConnection() async {
+    try {
+      final connectivityResult = await Connectivity().checkConnectivity();
+      return connectivityResult != ConnectivityResult.none;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _fetchPrayerTimesFromAPI() async {
+    // ✅ التحقق من الاتصال بالإنترنت أولاً
+    if (!await _hasInternetConnection()) {
+      debugPrint('⚠️ لا يوجد اتصال بالإنترنت - استخدام البيانات المخزنة');
+      return;
+    }
     final now = DateTime.now();
     final dateStr = DateFormat('dd-MM-yyyy').format(now);
     final url =
         'https://api.aladhan.com/v1/timings/$dateStr?latitude=$_userLat&longitude=$_userLng&method=4';
     try {
-      final response = await http.get(Uri.parse(url));
+      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['code'] == 200) {
@@ -406,7 +422,7 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       final url =
           'https://api.aladhan.com/v1/timings/$dateStr?latitude=$_userLat&longitude=$_userLng&method=4';
       try {
-        final response = await http.get(Uri.parse(url));
+        final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
           if (data['code'] == 200) {
