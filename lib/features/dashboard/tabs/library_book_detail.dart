@@ -56,7 +56,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 
     try {
       final items = await LibraryService.loadFullBook(
-        bookId: widget.book.id!,
+        bookId: widget.book.id!.toString(),
         onProgress: (p) {
           if (mounted) setState(() => _progress = p);
         },

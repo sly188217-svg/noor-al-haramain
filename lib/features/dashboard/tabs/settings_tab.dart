@@ -282,7 +282,7 @@ class _SettingsTabState extends State<SettingsTab>
                                 child: LuxuryGlassCard(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 4),
-                                  child: Material(color: Colors.transparent, child: ListTile(
+                                  child: ListTile(
                                     leading: const Icon(Icons.location_city,
                                         color: LuxuryPalette.goldPrimary),
                                     title: Text(location['name'] ?? '',

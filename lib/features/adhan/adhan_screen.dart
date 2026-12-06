@@ -26,7 +26,8 @@ class AdhanScreen extends StatefulWidget {
 class _AdhanScreenState extends State<AdhanScreen> {
   final AudioPlayer _audioPlayer = AudioPlayer();
   bool _isPlaying = false;
-  String _errorMessage = '';
+  // ignore: unused_field
+  String _errorMessage = "";
 
   String _getMuezzinDisplayName(String id) {
     final match = NotificationService.muezzins.firstWhere(
