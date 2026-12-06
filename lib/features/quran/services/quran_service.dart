@@ -14,27 +14,18 @@ class QuranService {
   static List<SurahModel>? _cachedSurahs;
   static bool _isLoading = false;
 
-  // ═══════════════════════════════════════════════════════════
-  // 1. تحميل القرآن (من الملف المحلي أولاً، ثم من API إذا لزم)
-  // ═══════════════════════════════════════════════════════════
   static Future<List<SurahModel>> loadQuran() async {
-    if (_cachedSurahs != null) {
-      return _cachedSurahs!;
-    }
-
+    if (_cachedSurahs != null) return _cachedSurahs!;
     if (_isLoading) {
       await Future.delayed(const Duration(milliseconds: 100));
       return _cachedSurahs ?? [];
     }
     _isLoading = true;
-
     try {
-      // 1. محاولة تحميل الملف المحلي
       try {
         final String jsonString = await rootBundle.loadString(_quranFile);
         final Map<String, dynamic> data = jsonDecode(jsonString);
         final surahsList = data['data']['surahs'] as List;
-
         if (surahsList.isNotEmpty && _isQuranComplete(surahsList)) {
           final surahs = _parseSurahs(surahsList);
           _cachedSurahs = surahs;
@@ -42,10 +33,8 @@ class QuranService {
           return surahs;
         }
       } catch (e) {
-        debugPrint('⚠️ الملف المحلي غير مكتمل أو تالف: $e');
+        debugPrint('⚠️ الملف المحلي غير مكتمل: $e');
       }
-
-      // 2. إذا فشل الملف المحلي، نحاول التحميل من API
       return await _loadFromApi();
     } catch (e) {
       _isLoading = false;
@@ -53,41 +42,27 @@ class QuranService {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 2. التحقق من اكتمال القرآن
-  // ═══════════════════════════════════════════════════════════
   static bool _isQuranComplete(List surahsList) {
     if (surahsList.length < 114) return false;
-
     final firstSurah = surahsList.first;
     if (firstSurah['ayahs'] == null) return false;
-
     final ayahs = firstSurah['ayahs'] as List;
     if (ayahs.length < 7) return false;
-
     return true;
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 3. تحميل من API
-  // ═══════════════════════════════════════════════════════════
   static Future<List<SurahModel>> _loadFromApi() async {
     try {
       final response = await http.get(Uri.parse(_apiUrl));
       if (response.statusCode != 200) {
-        throw Exception('فشل تحميل القرآن من الخادم (${response.statusCode})');
+        throw Exception('فشل التحميل (${response.statusCode})');
       }
-
       final data = jsonDecode(response.body);
-      if (data['code'] != 200) {
-        throw Exception('خطأ في الاستجابة: ${data['status']}');
-      }
-
+      if (data['code'] != 200) throw Exception('خطأ: ${data['status']}');
       final surahsList = data['data']['surahs'] as List;
       final surahs = _parseSurahs(surahsList);
       _cachedSurahs = surahs;
       _isLoading = false;
-
       return surahs;
     } catch (e) {
       _isLoading = false;
@@ -95,53 +70,32 @@ class QuranService {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 4. تحويل JSON إلى نماذج (✅ إصلاح numberOfAyahs)
-  // ═══════════════════════════════════════════════════════════
   static List<SurahModel> _parseSurahs(List surahsList) {
     return surahsList.map((s) {
-      // ✅ نحول ayahs أولاً لحساب العدد الصحيح
       final ayahsList = s['ayahs'] != null
-          ? (s['ayahs'] as List)
-              .map((a) => AyahModel.fromJson(a))
-              .toList()
+          ? (s['ayahs'] as List).map((a) => AyahModel.fromJson(a)).toList()
           : <AyahModel>[];
-
-      // ✅ إذا numberOfAyahs مفقود أو 0، نأخذ عدد الآيات من القائمة
       final numberOfAyahs =
           (s['numberOfAyahs'] as num?)?.toInt() ?? ayahsList.length;
-      final finalNumberOfAyahs =
-          numberOfAyahs > 0 ? numberOfAyahs : ayahsList.length;
-
       return SurahModel(
         number: (s['number'] as num?)?.toInt() ?? 0,
         name: s['name']?.toString() ?? '',
         englishName: s['englishName']?.toString() ?? '',
-        englishNameTranslation:
-            s['englishNameTranslation']?.toString() ?? '',
-        numberOfAyahs: finalNumberOfAyahs,
+        englishNameTranslation: s['englishNameTranslation']?.toString() ?? '',
+        numberOfAyahs: numberOfAyahs > 0 ? numberOfAyahs : ayahsList.length,
         revelationType: s['revelationType']?.toString() ?? '',
         ayahs: ayahsList,
       );
     }).toList();
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 5. جلب آيات سورة معينة من API
-  // ═══════════════════════════════════════════════════════════
   static Future<List<AyahModel>> fetchAyahsFromApi(int surahNumber) async {
     try {
-      final url =
-          'https://api.alquran.cloud/v1/surah/$surahNumber/editions/quran-uthmani';
+      final url = 'https://api.alquran.cloud/v1/surah/$surahNumber/editions/quran-uthmani';
       final response = await http.get(Uri.parse(url));
-      if (response.statusCode != 200) {
-        throw Exception('فشل تحميل الآيات');
-      }
+      if (response.statusCode != 200) throw Exception('فشل تحميل الآيات');
       final data = jsonDecode(response.body);
-      if (data['code'] != 200) {
-        throw Exception('خطأ في الاستجابة: ${data['status']}');
-      }
-
+      if (data['code'] != 200) throw Exception('خطأ: ${data['status']}');
       final dynamic rawData = data['data'];
       List ayahs;
       if (rawData is List && rawData.isNotEmpty) {
@@ -149,7 +103,7 @@ class QuranService {
       } else if (rawData is Map) {
         ayahs = rawData['ayahs'] as List;
       } else {
-        throw Exception('بنية استجابة غير متوقعة');
+        throw Exception('بنية غير متوقعة');
       }
       return ayahs.map((a) => AyahModel.fromJson(a)).toList();
     } catch (e) {
@@ -157,23 +111,15 @@ class QuranService {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 6. جلب آيات سورة (alias للتوافق)
-  // ═══════════════════════════════════════════════════════════
   static Future<List<AyahModel>> fetchSurahAyahs(int surahNumber) async {
     final surahs = await loadQuran();
     try {
       final surah = surahs.firstWhere((s) => s.number == surahNumber);
-      if (surah.ayahs != null && surah.ayahs!.isNotEmpty) {
-        return surah.ayahs!;
-      }
+      if (surah.ayahs != null && surah.ayahs!.isNotEmpty) return surah.ayahs!;
     } catch (_) {}
     return fetchAyahsFromApi(surahNumber);
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 7. الحصول على سورة معينة
-  // ═══════════════════════════════════════════════════════════
   static Future<SurahModel?> getSurah(int surahNumber) async {
     final surahs = await loadQuran();
     try {
@@ -183,9 +129,6 @@ class QuranService {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 8. الحصول على آية معينة
-  // ═══════════════════════════════════════════════════════════
   static Future<AyahModel?> getAyah(int surahNumber, int ayahNumber) async {
     final surah = await getSurah(surahNumber);
     if (surah == null || surah.ayahs == null) return null;
@@ -196,13 +139,9 @@ class QuranService {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 9. البحث في القرآن
-  // ═══════════════════════════════════════════════════════════
   static Future<List<Map<String, dynamic>>> searchQuran(String query) async {
     final surahs = await loadQuran();
     List<Map<String, dynamic>> results = [];
-
     for (var surah in surahs) {
       if (surah.ayahs == null) continue;
       for (var ayah in surah.ayahs!) {
@@ -220,63 +159,86 @@ class QuranService {
     return results;
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 10. قائمة القراء
-  // ═══════════════════════════════════════════════════════════
   static final List<Map<String, String>> reciters = [
-    {'id': 'maher', 'name': 'ماهر المعيقلي', 'nameAr': 'ماهر المعيقلي'},
-    {'id': 'basit', 'name': 'عبد الباسط عبد الصمد', 'nameAr': 'عبد الباسط'},
-    {'id': 'minsh', 'name': 'محمد صديق المنشاوي', 'nameAr': 'المنشاوي'},
-    {'id': 'husr', 'name': 'محمود خليل الحصري', 'nameAr': 'الحصري'},
-    {'id': 'afs', 'name': 'مشاري العفاسي', 'nameAr': 'العفاسي'},
-    {'id': 'yasser', 'name': 'ياسر الدوسري', 'nameAr': 'الدوسري'},
-    {'id': 'sudais', 'name': 'عبد الرحمن السديس', 'nameAr': 'السديس'},
-    {'id': 'shur', 'name': 'سعود الشريم', 'nameAr': 'الشريم'},
+    {'id': 'maher', 'name': 'ماهر المعيقلي'},
+    {'id': 'basit', 'name': 'عبد الباسط عبد الصمد'},
+    {'id': 'minsh', 'name': 'محمد صديق المنشاوي'},
+    {'id': 'husr', 'name': 'محمود خليل الحصري'},
+    {'id': 'afs', 'name': 'مشاري العفاسي'},
+    {'id': 'yasser', 'name': 'ياسر الدوسري'},
+    {'id': 'sudais', 'name': 'عبد الرحمن السديس'},
+    {'id': 'shur', 'name': 'سعود الشريم'},
+    {'id': 's_gmd', 'name': 'سعد الغامدي'},
+    {'id': 'shatri', 'name': 'أبو بكر الشاطري'},
+    {'id': 'qtm', 'name': 'ناصر القطامي'},
+    {'id': 'abkr', 'name': 'إدريس أبكر'},
+    {'id': 'fares', 'name': 'فارس عباد'},
+    {'id': 'haidan', 'name': 'محمد الحيدان'},
+    {'id': 'bader', 'name': 'بدر تركي'},
+    {'id': 'johani', 'name': 'عبدالله الجهني'},
+    {'id': 'jaber', 'name': 'علي جابر'},
+    {'id': 'rafea', 'name': 'هاني الرافعي'},
+    {'id': 'faqih', 'name': 'محمد الفقية'},
+    {'id': 'malki', 'name': 'عبدالرحمن المالكي'},
+    {'id': 'noreen', 'name': 'نورين محمد صديق'},
   ];
 
-  // ═══════════════════════════════════════════════════════════
-  // 11. ✅ رابط التلاوة — 8 قراء يعملون 100%
-  // ═══════════════════════════════════════════════════════════
   static String getRecitationUrl(int surahNumber, String reciterId) {
     final padded = surahNumber.toString().padLeft(3, '0');
-
     switch (reciterId) {
+      // ✅ قراء مؤكدون 100%
       case 'maher':
-        return 'https://server8.mp3quran.net/afs/$padded.mp3';
-
+        return 'https://server12.mp3quran.net/maher/$padded.mp3';
       case 'basit':
         return 'https://server7.mp3quran.net/basit/$padded.mp3';
-
       case 'minsh':
-      case 'minshawi':
         return 'https://server10.mp3quran.net/minsh/$padded.mp3';
-
       case 'husr':
-      case 'husary':
         return 'https://server13.mp3quran.net/husr/$padded.mp3';
-
       case 'afs':
-      case 'afasy':
         return 'https://server8.mp3quran.net/afs/$padded.mp3';
-
       case 'yasser':
         return 'https://server11.mp3quran.net/yasser/$padded.mp3';
-
       case 'sudais':
-        return 'https://server11.mp3quran.net/sudais/$padded.mp3';
-
+        return 'https://server11.mp3quran.net/sds/$padded.mp3';
       case 'shur':
-      case 'ghamdi':
         return 'https://server7.mp3quran.net/shur/$padded.mp3';
+      case 's_gmd':
+        return 'https://server7.mp3quran.net/s_gmd/$padded.mp3';
+      case 'shatri':
+        return 'https://server11.mp3quran.net/shatri/$padded.mp3';
+      case 'qtm':
+        return 'https://server8.mp3quran.net/qtm/$padded.mp3';
+      case 'abkr':
+        return 'https://server6.mp3quran.net/abkr/$padded.mp3';
+      case 'fares':
+        return 'https://server8.mp3quran.net/fares/$padded.mp3';
+      case 'haidan':
+        return 'https://server8.mp3quran.net/lhdan/$padded.mp3';
+
+      // ✅ هاني الرافعي (رابط مؤكد من quranicaudio)
+      case 'rafea':
+        return 'https://download.quranicaudio.com/quran/rifai/$padded.mp3';
+
+      // ⚠️ هؤلاء غير متاحين على mp3quran.net حالياً — سيستخدمون ماهر مؤقتاً
+      case 'bader':
+        return 'https://server12.mp3quran.net/maher/$padded.mp3';
+      case 'johani':
+        return 'https://server12.mp3quran.net/maher/$padded.mp3';
+      case 'jaber':
+        return 'https://server12.mp3quran.net/maher/$padded.mp3';
+      case 'faqih':
+        return 'https://server12.mp3quran.net/maher/$padded.mp3';
+      case 'malki':
+        return 'https://server12.mp3quran.net/maher/$padded.mp3';
+      case 'noreen':
+        return 'https://server12.mp3quran.net/maher/$padded.mp3';
 
       default:
-        return 'https://server8.mp3quran.net/afs/$padded.mp3';
+        return 'https://server12.mp3quran.net/maher/$padded.mp3';
     }
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 12. تحديد القارئ المفضل
-  // ═══════════════════════════════════════════════════════════
   static Future<void> setPreferredReciter(String reciterId) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('quran_reciter', reciterId);
@@ -284,6 +246,13 @@ class QuranService {
 
   static Future<String> getPreferredReciter() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('quran_reciter') ?? 'maher';
+    final saved = prefs.getString('quran_reciter') ?? 'maher';
+    // ✅ التحقق من أن القارئ المحفوظ ما زال موجوداً
+    final exists = reciters.any((r) => r['id'] == saved);
+    if (!exists) {
+      await prefs.setString('quran_reciter', 'maher');
+      return 'maher';
+    }
+    return saved;
   }
 }

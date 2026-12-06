@@ -15,18 +15,21 @@ import '../../core/services/firebase_ai_service.dart';
 import '../../core/services/progress_service.dart';
 import '../../core/services/tajweed_colorer.dart';
 import '../../core/services/translation_service.dart';
-import '../../core/services/usage_service.dart';
+import '../../core/services/premium_service.dart';
+import '../../services/daily_usage_service.dart'; // ✅ استخدام نظام الحدود اليومية الجديد
 
 class ReadWithMeScreen extends StatefulWidget {
   final int surahNumber;
   final int? initialAyah;
-  const ReadWithMeScreen({super.key, required this.surahNumber, this.initialAyah});
+  const ReadWithMeScreen(
+      {super.key, required this.surahNumber, this.initialAyah});
 
   @override
   State<ReadWithMeScreen> createState() => _ReadWithMeScreenState();
 }
 
 class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
+  double _accuracy = 0.0;
   final AudioPlayer _audioPlayer = AudioPlayer();
   final AudioRecorder _recorder = AudioRecorder();
 
@@ -48,9 +51,6 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
   String _lastTranscription = '';
 
   bool _isPremium = false;
-  // ignore: unused_field
-  double _accuracy = 0;
-  // ignore: unused_field
   int _remainingReadWithMe = 2;
   bool _isLocked = false;
 
@@ -76,7 +76,7 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
   int? _selectedWordIndex;
   bool _showTajweed = false;
   bool _showTranslation = false;
-  String _currentLang = 'ar';
+  String _currentLang = 'en'; // جعلنا الافتراضي إنجليزي لتظهر الترجمة فوراً
   String? _ayahTranslation;
   bool _testMode = false;
 
@@ -96,10 +96,10 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
   String _aiPersonality = 'المستوى المتوسط';
   double _lastAccuracy = 0.0;
 
-  static const Color _paperColor = Color(0xFFFBF6E9);
-  static const Color _inkColor = Color(0xFF1A1A1A);
-  static const Color _goldColor = Color(0xFF2E5C8A);
-  static const Color _frameColor = Color(0xFF64B5F6);
+  static const Color _paperColor = Color(0xFF0A1128);
+  static const Color _inkColor = Colors.white;
+  static const Color _goldColor = Color(0xFFD4AF37);
+  static const Color _frameColor = Color(0xFFD4AF37);
 
   @override
   void initState() {
@@ -163,7 +163,8 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
   String _getCurrentSurahName() {
     if (_allSurahs.isEmpty) return 'اقرأ معي';
     try {
-      final surah = _allSurahs.firstWhere((s) => s.number == _currentSurahNumber);
+      final surah =
+          _allSurahs.firstWhere((s) => s.number == _currentSurahNumber);
       return surah.name.replaceAll('سورة ', '');
     } catch (_) {
       return 'اقرأ معي';
@@ -344,15 +345,16 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _currentLang = lang;
+      _currentLang =
+          lang == 'ar' ? 'en' : lang; // تجنب العربية لأن الترجمة ستكون فارغة
       _showTranslation = prefs.getBool('show_translation') ?? false;
       _showTajweed = prefs.getBool('show_tajweed') ?? false;
     });
   }
 
   Future<void> _loadUsageStatus() async {
-    final isPremium = await UsageService.isPremium();
-    final remaining = await UsageService.remainingReadWithMe();
+    final isPremium = await PremiumService.checkPremiumStatus();
+    final remaining = await DailyUsageService.getRemainingUses('read_with_me');
     if (!mounted) return;
     setState(() {
       _isPremium = isPremium;
@@ -516,7 +518,12 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
 
   Future<void> _toggleRecording() async {
     if (_isLocked) {
-      setState(() => _isLocked = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text(
+                'لقد استنفدت استخداماتك اليومية (2). يرجى الاشتراك للمتابعة.'),
+            backgroundColor: Colors.orange),
+      );
       return;
     }
     if (_isRecording) {
@@ -536,14 +543,15 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
       return;
     }
     if (!_isPremium) {
-      final canUse = await UsageService.canReadWithMe();
-      if (!canUse) {
+      final canUse = await DailyUsageService.getRemainingUses('read_with_me');
+      if (canUse <= 0) {
         setState(() => _isLocked = true);
         return;
       }
     }
     if (!await _hasMicPermission()) {
-      if (mounted) setState(() => _processingError = '⚠️ يجب منح إذن الميكروفون');
+      if (mounted)
+        setState(() => _processingError = '⚠️ يجب منح إذن الميكروفون');
       return;
     }
     try {
@@ -617,10 +625,7 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
         transcribed = await FirebaseAiService.transcribeAudio(
           path,
           correctText: ayah.text,
-        ).timeout(
-          const Duration(seconds: 90),
-          onTimeout: () => null,
-        );
+        ).timeout(const Duration(seconds: 90), onTimeout: () => null);
       } catch (e) {
         transcribed = null;
       }
@@ -667,8 +672,7 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
       }
 
       final wordsRaw = result['words'];
-      final List<dynamic> wordsList =
-          wordsRaw is List ? wordsRaw : <dynamic>[];
+      final List<dynamic> wordsList = wordsRaw is List ? wordsRaw : <dynamic>[];
 
       final accuracy = (result['accuracy'] as num?)?.toDouble() ?? 0;
       final feedback = result['feedback']?.toString() ?? '';
@@ -751,9 +755,11 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
         }
       }
 
+      // ✅ خصم استخدام من الحد اليومي لغير المشتركين
       if (!_isPremium) {
-        await UsageService.incrementReadWithMe();
-        final remaining = await UsageService.remainingReadWithMe();
+        await DailyUsageService.consumeUse('read_with_me');
+        final remaining =
+            await DailyUsageService.getRemainingUses('read_with_me');
         if (mounted) {
           setState(() {
             _remainingReadWithMe = remaining;
@@ -849,10 +855,8 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                     _badge('❌', 'خطأ', wrong, Colors.red),
                     if (tashkeel > 0)
                       _badge('🔤', 'تشكيل', tashkeel, Colors.purple),
-                    if (missing > 0)
-                      _badge('⭕', 'ناقص', missing, Colors.grey),
-                    if (extra > 0)
-                      _badge('➕', 'زائد', extra, Colors.orange),
+                    if (missing > 0) _badge('⭕', 'ناقص', missing, Colors.grey),
+                    if (extra > 0) _badge('➕', 'زائد', extra, Colors.orange),
                   ],
                 ),
               ),
@@ -861,17 +865,14 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.purple.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.purple.shade300),
-                  ),
-                  child: Text(
-                    '🔤 $tashkeel كلمة صحيحة لكن تشكيلها مختلف.',
-                    style: TextStyle(
-                        color: Colors.purple.shade900,
-                        fontSize: 12,
-                        height: 1.5),
-                  ),
+                      color: Colors.purple.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.purple.shade300)),
+                  child: Text('🔤 $tashkeel كلمة صحيحة لكن تشكيلها مختلف.',
+                      style: TextStyle(
+                          color: Colors.purple.shade900,
+                          fontSize: 12,
+                          height: 1.5)),
                 ),
               ],
               if (feedback.isNotEmpty) ...[
@@ -879,10 +880,9 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade300),
-                  ),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade300)),
                   child: Text(feedback,
                       style: const TextStyle(
                           color: _inkColor, fontSize: 13, height: 1.6)),
@@ -899,10 +899,9 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.blue.shade200),
-                  ),
+                      color: const Color(0xFF1C2541),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.blue.shade200)),
                   child: Text(_lastTranscription,
                       style: const TextStyle(
                           color: Colors.black87,
@@ -923,10 +922,9 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.green.shade200),
-                ),
+                    color: Colors.green.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.green.shade200)),
                 child: Text(_ayahs[_currentAyahIndex].text,
                     style: const TextStyle(
                         color: Colors.black87,
@@ -950,9 +948,8 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              if (_autoAdvance && _currentAyahIndex < _ayahs.length - 1) {
+              if (_autoAdvance && _currentAyahIndex < _ayahs.length - 1)
                 _nextAyah();
-              }
             },
             style: ElevatedButton.styleFrom(
                 backgroundColor: _goldColor, foregroundColor: Colors.white),
@@ -970,12 +967,15 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
             style: TextStyle(
                 color: color, fontSize: 22, fontWeight: FontWeight.bold)),
         Text('$icon $label',
-            style: const TextStyle(color: Colors.black54, fontSize: 10)),
+            style: const TextStyle(color: Colors.white54, fontSize: 10)),
       ],
     );
   }
 
   Widget _buildLockScreen() {
+    if (_accuracy > 0) {
+      debugPrint('Accuracy: ${_accuracy.toStringAsFixed(1)}%');
+    }
     return Scaffold(
       backgroundColor: _paperColor,
       appBar: AppBar(
@@ -983,8 +983,7 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
         foregroundColor: _paperColor,
         elevation: 0,
         title: const Text('🎙️ اقرأ معي',
-            style:
-                TextStyle(fontFamily: 'Amiri', fontWeight: FontWeight.bold)),
+            style: TextStyle(fontFamily: 'Amiri', fontWeight: FontWeight.bold)),
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -995,12 +994,11 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _goldColor.withValues(alpha: 0.15),
-                  border: Border.all(color: _goldColor, width: 2),
-                ),
-                child: const Icon(Icons.lock,
-                    color: Color(0xFF2E5C8A), size: 60),
+                    shape: BoxShape.circle,
+                    color: _goldColor.withValues(alpha: 0.15),
+                    border: Border.all(color: _goldColor, width: 2)),
+                child:
+                    const Icon(Icons.lock, color: Color(0xFF2E5C8A), size: 60),
               ),
               const SizedBox(height: 24),
               const Text('🔒 انتهت التجربة المجانية',
@@ -1013,13 +1011,12 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [
-                    _goldColor.withValues(alpha: 0.3),
-                    _goldColor.withValues(alpha: 0.1),
-                  ]),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _goldColor, width: 2),
-                ),
+                    gradient: LinearGradient(colors: [
+                      _goldColor.withValues(alpha: 0.3),
+                      _goldColor.withValues(alpha: 0.1)
+                    ]),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _goldColor, width: 2)),
                 child: const Column(
                   children: [
                     Text('💎 اشترك في Premium',
@@ -1037,9 +1034,7 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                     Text('✨ تصحيح تلاوة غير محدود\n✨ اقرأ معي غير محدود',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            color: Colors.black87,
-                            fontSize: 13,
-                            height: 1.8)),
+                            color: Colors.black87, fontSize: 13, height: 1.8)),
                   ],
                 ),
               ),
@@ -1080,10 +1075,9 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 20, vertical: 12),
                     decoration: BoxDecoration(
-                      color: isActive ? _goldColor : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _goldColor, width: 1.5),
-                    ),
+                        color: isActive ? _goldColor : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _goldColor, width: 1.5)),
                     child: Text('${s}x',
                         style: TextStyle(
                             color: isActive ? _paperColor : _goldColor,
@@ -1127,10 +1121,9 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 20, vertical: 12),
                     decoration: BoxDecoration(
-                      color: isActive ? _goldColor : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _goldColor, width: 1.5),
-                    ),
+                        color: isActive ? _goldColor : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _goldColor, width: 1.5)),
                     child: Text(r == 1 ? 'مرة' : '$r مرات',
                         style: TextStyle(
                             color: isActive ? _paperColor : _goldColor,
@@ -1172,23 +1165,21 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: isActive
-                          ? _goldColor.withValues(alpha: 0.15)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: isActive ? _goldColor : Colors.grey.shade300,
-                          width: 1.5),
-                    ),
+                        color: isActive
+                            ? _goldColor.withValues(alpha: 0.15)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: isActive ? _goldColor : Colors.grey.shade300,
+                            width: 1.5)),
                     child: Row(
                       children: [
                         Icon(
-                          isActive
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_off,
-                          color: _goldColor,
-                          size: 20,
-                        ),
+                            isActive
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_off,
+                            color: _goldColor,
+                            size: 20),
                         const SizedBox(width: 12),
                         Text(r['name']!,
                             style: TextStyle(
@@ -1239,14 +1230,13 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: isActive
-                          ? _goldColor.withValues(alpha: 0.15)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: isActive ? _goldColor : Colors.grey.shade300,
-                          width: 1.5),
-                    ),
+                        color: isActive
+                            ? _goldColor.withValues(alpha: 0.15)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: isActive ? _goldColor : Colors.grey.shade300,
+                            width: 1.5)),
                     child: Row(
                       children: [
                         Text(lvl['icon']!,
@@ -1261,14 +1251,12 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                                       fontWeight: FontWeight.bold)),
                               Text(lvl['desc']!,
                                   style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.black54)),
+                                      fontSize: 12, color: Colors.black54)),
                             ],
                           ),
                         ),
                         if (isActive)
-                          const Icon(Icons.check_circle,
-                              color: _goldColor),
+                          const Icon(Icons.check_circle, color: _goldColor),
                       ],
                     ),
                   ),
@@ -1308,8 +1296,7 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                       _currentLang = l['code']!;
                       _showTranslation = l['code'] != 'ar';
                     });
-                    await _saveQuickPref(
-                        'show_translation', _showTranslation);
+                    await _saveQuickPref('show_translation', _showTranslation);
                     await _loadAyahTranslation();
                     if (mounted) Navigator.pop(context);
                   },
@@ -1317,10 +1304,9 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
-                      color: isActive ? _goldColor : Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: _goldColor, width: 1.5),
-                    ),
+                        color: isActive ? _goldColor : Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: _goldColor, width: 1.5)),
                     child: Text('${l['flag']} ${l['name']}',
                         style: TextStyle(
                             color: isActive ? _paperColor : _inkColor,
@@ -1359,18 +1345,14 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: _paperColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: _goldColor, width: 1.5),
-        ),
-        title: const Row(
-          children: [
-            Icon(Icons.bar_chart, color: _goldColor),
-            SizedBox(width: 8),
-            Text('📊 تقدمي',
-                style: TextStyle(
-                    color: _goldColor, fontWeight: FontWeight.bold)),
-          ],
-        ),
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: _goldColor, width: 1.5)),
+        title: const Row(children: [
+          Icon(Icons.bar_chart, color: _goldColor),
+          SizedBox(width: 8),
+          Text('📊 تقدمي',
+              style: TextStyle(color: _goldColor, fontWeight: FontWeight.bold))
+        ]),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1386,9 +1368,8 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق', style: TextStyle(color: _goldColor)),
-          ),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إغلاق', style: TextStyle(color: _goldColor)))
         ],
       ),
     );
@@ -1402,9 +1383,8 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
           Text(icon, style: const TextStyle(fontSize: 20)),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(label,
-                style: const TextStyle(color: _inkColor, fontSize: 14)),
-          ),
+              child: Text(label,
+                  style: const TextStyle(color: _inkColor, fontSize: 14))),
           Text(value,
               style: const TextStyle(
                   color: _goldColor,
@@ -1448,8 +1428,7 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
             ),
             if (_showTranslation)
               ListTile(
-                title: const Text('اللغة',
-                    style: TextStyle(color: _inkColor)),
+                title: const Text('اللغة', style: TextStyle(color: _inkColor)),
                 trailing: Text(_currentLang,
                     style: const TextStyle(
                         color: _goldColor, fontWeight: FontWeight.bold)),
@@ -1473,11 +1452,10 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
     _saveQuickPref('show_tajweed', _showTajweed);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(_showTajweed
-            ? '🎨 تم تفعيل التجويد'
-            : '📖 تم العودة للنمط العادي'),
-        duration: const Duration(seconds: 2),
-      ),
+          content: Text(_showTajweed
+              ? '🎨 تم تفعيل التجويد'
+              : '📖 تم العودة للنمط العادي'),
+          duration: const Duration(seconds: 2)),
     );
   }
 
@@ -1487,30 +1465,25 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: _paperColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: _goldColor, width: 1.5),
-        ),
-        title: const Row(
-          children: [
-            Icon(Icons.military_tech, color: _goldColor),
-            SizedBox(width: 8),
-            Text('👤 مستواي',
-                style: TextStyle(
-                    color: _goldColor, fontWeight: FontWeight.bold)),
-          ],
-        ),
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: _goldColor, width: 1.5)),
+        title: const Row(children: [
+          Icon(Icons.military_tech, color: _goldColor),
+          SizedBox(width: 8),
+          Text('👤 مستواي',
+              style: TextStyle(color: _goldColor, fontWeight: FontWeight.bold))
+        ]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [
-                  _goldColor.withValues(alpha: 0.3),
-                  _goldColor.withValues(alpha: 0.1),
-                ]),
-                shape: BoxShape.circle,
-              ),
+                  gradient: LinearGradient(colors: [
+                    _goldColor.withValues(alpha: 0.3),
+                    _goldColor.withValues(alpha: 0.1)
+                  ]),
+                  shape: BoxShape.circle),
               child: Text('$_userLevel',
                   style: const TextStyle(
                       color: _goldColor,
@@ -1519,15 +1492,14 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
             ),
             const SizedBox(height: 12),
             const Text('المستوى',
-                style: TextStyle(color: Colors.black54, fontSize: 13)),
+                style: TextStyle(color: Colors.white54, fontSize: 13)),
             const SizedBox(height: 16),
             LinearProgressIndicator(
-              value: (_userXP % 100) / 100,
-              backgroundColor: Colors.grey.shade300,
-              color: _goldColor,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(4),
-            ),
+                value: (_userXP % 100) / 100,
+                backgroundColor: Colors.grey.shade300,
+                color: _goldColor,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(4)),
             const SizedBox(height: 8),
             Text('$_userXP نقطة خبرة',
                 style: const TextStyle(
@@ -1536,9 +1508,8 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق', style: TextStyle(color: _goldColor)),
-          ),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إغلاق', style: TextStyle(color: _goldColor)))
         ],
       ),
     );
@@ -1550,18 +1521,14 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: _paperColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: _goldColor, width: 1.5),
-        ),
-        title: const Row(
-          children: [
-            Icon(Icons.emoji_events, color: _goldColor),
-            SizedBox(width: 8),
-            Text('🏆 إنجازاتي',
-                style: TextStyle(
-                    color: _goldColor, fontWeight: FontWeight.bold)),
-          ],
-        ),
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: _goldColor, width: 1.5)),
+        title: const Row(children: [
+          Icon(Icons.emoji_events, color: _goldColor),
+          SizedBox(width: 8),
+          Text('🏆 إنجازاتي',
+              style: TextStyle(color: _goldColor, fontWeight: FontWeight.bold))
+        ]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1571,20 +1538,17 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                     fontSize: 48,
                     fontWeight: FontWeight.bold)),
             const Text('إنجاز مفتوح',
-                style: TextStyle(color: Colors.black54, fontSize: 13)),
+                style: TextStyle(color: Colors.white54, fontSize: 13)),
             const SizedBox(height: 16),
-            const Text(
-              '🏅 اقرأ آيات لفتح المزيد من الإنجازات',
-              style: TextStyle(color: Colors.black54, fontSize: 12),
-              textAlign: TextAlign.center,
-            ),
+            const Text('🏅 اقرأ آيات لفتح المزيد من الإنجازات',
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+                textAlign: TextAlign.center),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق', style: TextStyle(color: _goldColor)),
-          ),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إغلاق', style: TextStyle(color: _goldColor)))
         ],
       ),
     );
@@ -1594,11 +1558,8 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
     final accuracy = _lastAccuracy > 0
         ? _lastAccuracy
         : ((_userCorrectWords.length /
-                    (_userCorrectWords.length +
-                            _userWrongWords.length +
-                            1)) *
-                100);
-
+                (_userCorrectWords.length + _userWrongWords.length + 1)) *
+            100);
     Color color;
     String emoji;
     if (accuracy >= 90) {
@@ -1617,35 +1578,29 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: _paperColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: color, width: 2),
-        ),
-        title: Row(
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 28)),
-            const SizedBox(width: 8),
-            Text('⚡ الدقة',
-                style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-          ],
-        ),
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: color, width: 2)),
+        title: Row(children: [
+          Text(emoji, style: const TextStyle(fontSize: 28)),
+          const SizedBox(width: 8),
+          Text('⚡ الدقة',
+              style: TextStyle(color: color, fontWeight: FontWeight.bold))
+        ]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('${accuracy.toStringAsFixed(0)}%',
                 style: TextStyle(
-                    color: color,
-                    fontSize: 48,
-                    fontWeight: FontWeight.bold)),
+                    color: color, fontSize: 48, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             const Text('دقة القراءة الحالية',
-                style: TextStyle(color: Colors.black54, fontSize: 13)),
+                style: TextStyle(color: Colors.white54, fontSize: 13)),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('إغلاق', style: TextStyle(color: color)),
-          ),
+              onPressed: () => Navigator.pop(context),
+              child: Text('إغلاق', style: TextStyle(color: color)))
         ],
       ),
     );
@@ -1678,21 +1633,20 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                     fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
             const Text('اختر أسلوب تصحيح التلاوة',
-                style: TextStyle(color: Colors.black54, fontSize: 12)),
+                style: TextStyle(color: Colors.white54, fontSize: 12)),
             const SizedBox(height: 16),
             ...personalities.map((p) {
               final isActive = _aiPersonality == p['name'];
               return ListTile(
-                leading:
-                    Text(p['icon']!, style: const TextStyle(fontSize: 24)),
+                leading: Text(p['icon']!, style: const TextStyle(fontSize: 24)),
                 title: Text(p['name']!,
                     style: TextStyle(
                         color: _inkColor,
                         fontWeight:
                             isActive ? FontWeight.bold : FontWeight.normal)),
                 subtitle: Text(p['desc']!,
-                    style: const TextStyle(
-                        color: Colors.black54, fontSize: 11)),
+                    style:
+                        const TextStyle(color: Colors.black54, fontSize: 11)),
                 trailing: isActive
                     ? const Icon(Icons.check_circle, color: _goldColor)
                     : null,
@@ -1703,8 +1657,7 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                   if (mounted) {
                     Navigator.pop(context);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('✅ ${p['name']}')),
-                    );
+                        SnackBar(content: Text('✅ ${p['name']}')));
                   }
                 },
               );
@@ -1721,49 +1674,49 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
         'name': 'القلقلة',
         'color': Colors.blue,
         'desc': 'ق ط ب ج د عند السكون',
-        'example': 'يَجْعَلُونَ',
+        'example': 'يَجْعَلُونَ'
       },
       {
         'name': 'الغنة',
         'color': Colors.purple,
         'desc': 'نون/ميم مشددة',
-        'example': 'إِنَّ',
+        'example': 'إِنَّ'
       },
       {
         'name': 'الإخفاء',
         'color': Colors.teal,
         'desc': 'نون ساكنة قبل حروف الإخفاء',
-        'example': 'أَنْعَمْتَ',
+        'example': 'أَنْعَمْتَ'
       },
       {
         'name': 'الإدغام',
         'color': Colors.brown,
         'desc': 'نون ساكنة قبل ي ر م ل و ن',
-        'example': 'مِنْ رَبِّهِمْ',
+        'example': 'مِنْ رَبِّهِمْ'
       },
       {
         'name': 'الإقلاب',
         'color': Colors.pink,
         'desc': 'نون ساكنة قبل ب',
-        'example': 'أَنْبِئْهُمْ',
+        'example': 'أَنْبِئْهُمْ'
       },
       {
         'name': 'المد الطبيعي',
         'color': Colors.green,
         'desc': 'مد 2 حركة',
-        'example': 'قَالَ',
+        'example': 'قَالَ'
       },
       {
         'name': 'المد الواجب',
         'color': Colors.red,
         'desc': 'مد 4-5 حركات',
-        'example': 'جَاءَ',
+        'example': 'جَاءَ'
       },
       {
         'name': 'المد الجائز',
         'color': Colors.orange,
         'desc': 'مد 2-4 حركات',
-        'example': 'خَيْرٌ',
+        'example': 'خَيْرٌ'
       },
     ];
 
@@ -1771,30 +1724,22 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: _frameColor.withValues(alpha: 0.5),
-          width: 1.5,
-        ),
-      ),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+              color: _frameColor.withValues(alpha: 0.5), width: 1.5)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.palette, color: _goldColor, size: 20),
-              SizedBox(width: 8),
-              Text(
-                '📚 مفتاح التجويد',
+          const Row(children: [
+            Icon(Icons.palette, color: _goldColor, size: 20),
+            SizedBox(width: 8),
+            Text('📚 مفتاح التجويد',
                 style: TextStyle(
-                  color: _inkColor,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
+                    color: _inkColor,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold))
+          ]),
           const Divider(height: 16),
           ...rules.map((rule) {
             return Padding(
@@ -1802,16 +1747,13 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
               child: Row(
                 children: [
                   Container(
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: rule['color'] as Color,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: Colors.black.withValues(alpha: 0.2),
-                      ),
-                    ),
-                  ),
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                          color: rule['color'] as Color,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                              color: Colors.black.withValues(alpha: 0.2)))),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -1819,33 +1761,23 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                       children: [
                         Row(
                           children: [
-                            Text(
-                              rule['name'] as String,
-                              style: const TextStyle(
-                                color: _inkColor,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                            Text(rule['name'] as String,
+                                style: const TextStyle(
+                                    color: _inkColor,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold)),
                             const SizedBox(width: 8),
-                            Text(
-                              '(${rule['example']})',
-                              style: TextStyle(
-                                color: rule['color'] as Color,
-                                fontSize: 12,
-                                fontFamily: 'Amiri',
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                            Text('(${rule['example']})',
+                                style: TextStyle(
+                                    color: rule['color'] as Color,
+                                    fontSize: 12,
+                                    fontFamily: 'Amiri',
+                                    fontWeight: FontWeight.bold)),
                           ],
                         ),
-                        Text(
-                          rule['desc'] as String,
-                          style: const TextStyle(
-                            color: Colors.black54,
-                            fontSize: 10,
-                          ),
-                        ),
+                        Text(rule['desc'] as String,
+                            style: const TextStyle(
+                                color: Colors.black54, fontSize: 10)),
                       ],
                     ),
                   ),
@@ -1918,11 +1850,10 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
     if (mounted && detail.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('👆 "${_currentWords[index]}"\n\n$detail',
-              style: const TextStyle(fontFamily: 'Amiri', fontSize: 14)),
-          duration: const Duration(seconds: 4),
-          backgroundColor: Colors.red.shade700,
-        ),
+            content: Text('👆 "${_currentWords[index]}"\n\n$detail',
+                style: const TextStyle(fontFamily: 'Amiri', fontSize: 14)),
+            duration: const Duration(seconds: 4),
+            backgroundColor: Colors.red.shade700),
       );
     }
     Future.delayed(const Duration(seconds: 3), () {
@@ -1941,31 +1872,34 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
         foregroundColor: _paperColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.pop(context)),
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.mic, size: 18),
             const SizedBox(width: 6),
             Flexible(
-              child: Text(_getCurrentSurahName(),
-                  style: const TextStyle(
-                      fontFamily: 'Amiri', fontWeight: FontWeight.bold),
-                  overflow: TextOverflow.ellipsis),
-            ),
+                child: Text(_getCurrentSurahName(),
+                    style: const TextStyle(
+                        fontFamily: 'Amiri', fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis)),
           ],
         ),
         actions: [
+          if (!_isPremium)
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8.0, vertical: 16.0),
+              child: Text('متبقي: $_remainingReadWithMe',
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
           IconButton(
-            icon: const Icon(Icons.menu_book),
-            onPressed: _showSurahPicker,
-          ),
+              icon: const Icon(Icons.menu_book), onPressed: _showSurahPicker),
           IconButton(
-            icon: Icon(_autoAdvance ? Icons.sync : Icons.sync_disabled),
-            onPressed: () => setState(() => _autoAdvance = !_autoAdvance),
-          ),
+              icon: Icon(_autoAdvance ? Icons.sync : Icons.sync_disabled),
+              onPressed: () => setState(() => _autoAdvance = !_autoAdvance)),
         ],
       ),
       body: _isLoading
@@ -2004,19 +1938,13 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
             const SizedBox(width: 4),
             _chip(Icons.psychology, '🧠 $_hifzLevel', _showHifzDialog),
             const SizedBox(width: 4),
-            _chip(
-              Icons.translate,
-              _showTranslation ? 'ترجمة ✓' : 'ترجمة',
-              _showTranslationDialog,
-              active: _showTranslation,
-            ),
+            _chip(Icons.translate, _showTranslation ? 'ترجمة ✓' : 'ترجمة',
+                _showTranslationDialog,
+                active: _showTranslation),
             const SizedBox(width: 4),
-            _chip(
-              Icons.palette,
-              _showTajweed ? '🎨 تجويد' : '🎨 عادي',
-              _toggleTajweed,
-              active: _showTajweed,
-            ),
+            _chip(Icons.palette, _showTajweed ? '🎨 تجويد' : '🎨 عادي',
+                _toggleTajweed,
+                active: _showTajweed),
             const SizedBox(width: 4),
             _chip(Icons.check_circle, 'دقة', _showAccuracyDialog),
             const SizedBox(width: 4),
@@ -2043,39 +1971,33 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
           gradient: active
               ? LinearGradient(colors: [
                   _goldColor.withValues(alpha: 0.9),
-                  _goldColor.withValues(alpha: 0.6),
+                  _goldColor.withValues(alpha: 0.6)
                 ])
               : null,
           color: active ? null : _paperColor,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: active ? _goldColor : _goldColor.withValues(alpha: 0.4),
-            width: active ? 2 : 1,
-          ),
+              color: active ? _goldColor : _goldColor.withValues(alpha: 0.4),
+              width: active ? 2 : 1),
           boxShadow: active
               ? [
                   BoxShadow(
-                    color: _goldColor.withValues(alpha: 0.4),
-                    blurRadius: 6,
-                    spreadRadius: 1,
-                  ),
+                      color: _goldColor.withValues(alpha: 0.4),
+                      blurRadius: 6,
+                      spreadRadius: 1)
                 ]
               : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon,
-                color: active ? Colors.white : _goldColor, size: 14),
+            Icon(icon, color: active ? Colors.white : _goldColor, size: 14),
             const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: active ? Colors.white : _inkColor,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            Text(label,
+                style: TextStyle(
+                    color: active ? Colors.white : _inkColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold)),
           ],
         ),
       ),
@@ -2108,15 +2030,12 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
     );
   }
 
-  // ✅ الحل الجذري: TextAlign.start + textWidthBasis.parent + SizedBox لعرض كامل
   Widget _buildTextPanel() {
     return Container(
       margin: const EdgeInsets.all(10),
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: _paperColor,
-        border: Border.all(color: _frameColor, width: 2),
-      ),
+          color: _paperColor, border: Border.all(color: _frameColor, width: 2)),
       child: Container(
         decoration:
             BoxDecoration(border: Border.all(color: _frameColor, width: 1)),
@@ -2128,20 +2047,17 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
               if (_showTajweed && !_testMode && _hifzLevel <= 1)
                 _buildTajweedText()
               else
-                // ✅ إجبار النص على أخذ عرض الشاشة بالكامل مع TextAlign.start
                 SizedBox(
                   width: double.infinity,
                   child: Directionality(
                     textDirection: TextDirection.rtl,
                     child: RichText(
-                      textAlign: TextAlign.start, // ✅ يعمل يميناً تلقائياً في RTL
+                      textAlign: TextAlign.start,
                       textDirection: TextDirection.rtl,
-                      textWidthBasis: TextWidthBasis.parent, // ✅ إجبار الالتفاف الصحيح
+                      textWidthBasis: TextWidthBasis.parent,
                       text: TextSpan(
-                        children: List.generate(
-                          _currentWords.length,
-                          (index) => _buildWordSpan(index),
-                        ),
+                        children: List.generate(_currentWords.length,
+                            (index) => _buildWordSpan(index)),
                       ),
                     ),
                   ),
@@ -2178,12 +2094,11 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
               return TextSpan(
                 text: s.text,
                 style: TextStyle(
-                  color: color,
-                  fontSize: 28,
-                  fontFamily: 'Amiri',
-                  fontWeight: FontWeight.normal,
-                  height: 2.2,
-                ),
+                    color: color,
+                    fontSize: 28,
+                    fontFamily: 'Amiri',
+                    fontWeight: FontWeight.normal,
+                    height: 2.2),
               );
             }).toList(),
           ),
@@ -2196,13 +2111,12 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.blue.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue.shade200),
-      ),
+          color: const Color(0xFF1C2541),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.blue.shade200)),
       child: Text(_ayahTranslation ?? '...',
-          style: const TextStyle(
-              color: Colors.black87, fontSize: 16, height: 1.7)),
+          style:
+              const TextStyle(color: Colors.white, fontSize: 16, height: 1.7)),
     );
   }
 
@@ -2214,9 +2128,8 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: const BoxDecoration(
-        color: _paperColor,
-        border: Border(top: BorderSide(color: _frameColor, width: 1)),
-      ),
+          color: _paperColor,
+          border: Border(top: BorderSide(color: _frameColor, width: 1))),
       child: Column(
         children: [
           if (_isProcessing || _processingStatus.isNotEmpty)
@@ -2225,24 +2138,20 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.blue.shade300),
-              ),
+                  color: const Color(0xFF1C2541),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.blue.shade300)),
               child: Row(
                 children: [
                   const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Color(0xFF2E5C8A)),
-                  ),
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Color(0xFF2E5C8A))),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(_processingStatus,
-                        style:
-                            const TextStyle(fontSize: 12, height: 1.5)),
-                  ),
+                      child: Text(_processingStatus,
+                          style: const TextStyle(fontSize: 12, height: 1.5))),
                 ],
               ),
             ),
@@ -2252,39 +2161,34 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.red.shade300),
-              ),
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.red.shade300)),
               child: Row(
                 children: [
                   Icon(Icons.error_outline,
                       color: Colors.red.shade700, size: 20),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(_processingError,
-                        style: TextStyle(
-                            color: Colors.red.shade900,
-                            fontSize: 12,
-                            height: 1.5)),
-                  ),
+                      child: Text(_processingError,
+                          style: TextStyle(
+                              color: Colors.red.shade900,
+                              fontSize: 12,
+                              height: 1.5))),
                   IconButton(
-                    icon: Icon(Icons.close,
-                        color: Colors.red.shade700, size: 18),
-                    onPressed: () =>
-                        setState(() => _processingError = ''),
-                  ),
+                      icon: Icon(Icons.close,
+                          color: Colors.red.shade700, size: 18),
+                      onPressed: () => setState(() => _processingError = '')),
                 ],
               ),
             ),
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
             child: LinearProgressIndicator(
-              value: progress.clamp(0.0, 1.0),
-              backgroundColor: _frameColor.withValues(alpha: 0.2),
-              color: _goldColor,
-              minHeight: 5,
-            ),
+                value: progress.clamp(0.0, 1.0),
+                backgroundColor: _frameColor.withValues(alpha: 0.2),
+                color: _goldColor,
+                minHeight: 5),
           ),
           const SizedBox(height: 10),
           Row(
@@ -2292,18 +2196,13 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
             children: [
               _btn(Icons.skip_previous, 'السابق', _prevAyah,
                   enabled: _currentAyahIndex > 0),
-              _btn(
-                Icons.refresh,
-                'إعادة',
-                () {
-                  _audioPlayer.stop();
-                  setState(() {
-                    _isPlaying = false;
-                    _prepareCurrentAyah();
-                  });
-                },
-                color: Colors.orange,
-              ),
+              _btn(Icons.refresh, 'إعادة', () {
+                _audioPlayer.stop();
+                setState(() {
+                  _isPlaying = false;
+                  _prepareCurrentAyah();
+                });
+              }, color: Colors.orange),
               _btn(_isPlaying ? Icons.pause : Icons.play_arrow,
                   _isPlaying ? 'إيقاف' : 'استمع', _togglePlay,
                   large: true, color: _goldColor),
@@ -2311,9 +2210,7 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                   _isRecording
                       ? Icons.stop
                       : (_isProcessing ? Icons.hourglass_top : Icons.mic),
-                  _isRecording
-                      ? 'إيقاف'
-                      : (_isProcessing ? 'جاري...' : 'اقرأ'),
+                  _isRecording ? 'إيقاف' : (_isProcessing ? 'جاري...' : 'اقرأ'),
                   _isProcessing ? null : _toggleRecording,
                   color: _isRecording ? Colors.red : Colors.blue.shade700),
               _btn(Icons.skip_next, 'التالي', _nextAyah,
@@ -2346,20 +2243,13 @@ class _ReadWithMeScreenState extends State<ReadWithMeScreen> {
                 shape: BoxShape.circle,
                 gradient: isDisabled
                     ? null
-                    : LinearGradient(
-                        colors: [
-                          btnColor.withValues(alpha: 0.9),
-                          btnColor.withValues(alpha: 0.6),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                color:
-                    isDisabled ? btnColor.withValues(alpha: 0.15) : null,
+                    : LinearGradient(colors: [
+                        btnColor.withValues(alpha: 0.9),
+                        btnColor.withValues(alpha: 0.6)
+                      ], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                color: isDisabled ? btnColor.withValues(alpha: 0.15) : null,
                 border: Border.all(
-                  color: isDisabled ? Colors.grey : btnColor,
-                  width: 2,
-                ),
+                    color: isDisabled ? Colors.grey : btnColor, width: 2),
               ),
               child: Icon(icon,
                   color: isDisabled ? Colors.grey : Colors.white,

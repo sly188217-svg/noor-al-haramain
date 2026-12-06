@@ -14,20 +14,24 @@ import '../../../core/providers/language_provider.dart';
 import '../../../core/services/hijri_service.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/services/adhan_download_service.dart';
-import '../../../widgets/professional_ui.dart'; // استدعاء التصميم الاحترافي
+import '../../../core/widgets/sacred_luxury_ui.dart';
 import '../../qibla/qibla_screen.dart';
 import '../../kids/kids_stories_screen.dart';
+import '../../adhan/adhan_screen.dart';
 
 class IslamicBackgroundPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF4A90E2).withValues(alpha: 0.08)
+      ..color = LuxuryPalette.goldPrimary.withValues(alpha: 0.06)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
+      ..strokeWidth = 1.2;
 
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = min(size.width, size.height) * 0.4;
+    final radius = min(size.width, size.height) * 0.42;
+
+    canvas.drawCircle(center, radius * 0.65, paint);
+    canvas.drawCircle(center, radius, paint);
 
     for (int i = 0; i < 8; i++) {
       final angle = i * (pi / 4);
@@ -35,7 +39,7 @@ class IslamicBackgroundPainter extends CustomPainter {
       final dy = radius * sin(angle);
       final point = Offset(center.dx + dx, center.dy + dy);
       canvas.drawLine(center, point, paint);
-      canvas.drawCircle(point, 4, paint);
+      canvas.drawCircle(point, 3.5, paint);
     }
   }
 
@@ -51,6 +55,56 @@ class PrayerTab extends StatefulWidget {
 }
 
 class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
+
+  static const List<String> _dailyDuas = [
+    'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى',
+    'اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ',
+    'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ',
+    'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ',
+    'رَبِّ زِدْنِي عِلْمًا',
+    'اللَّهُمَّ أَصْلِحْ لِي دِينِي الَّذِي هُوَ عِصْمَةُ أَمْرِي',
+    'اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا',
+    'حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ، عَلَيْهِ تَوَكَّلْتُ، وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ',
+    'اللَّهُمَّ اجْعَلْنِي مِنَ التَّوَّابِينَ وَاجْعَلْنِي مِنَ الْمُتَطَهِّرِينَ',
+    'رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا',
+    'اللَّهُمَّ بَارِكْ لِي فِي دِينِي وَدُنْيَايَ وَآخِرَتِي',
+    'اللَّهُمَّ اقْضِ عَنِّي الدَّيْنَ وَأَغْنِنِي مِنَ الْفَقْرِ',
+    'اللَّهُمَّ إِنِّي أَسْأَلُكَ الصِّحَّةَ وَالْعَافِيَةَ وَالْأَمَانَةَ',
+    'رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي',
+    'اللَّهُمَّ ثَبِّتْ قَلْبِي عَلَى دِينِكَ',
+    'اللَّهُمَّ أَعُوذُ بِكَ مِنْ زَوَالِ نِعْمَتِكَ وَتَحَوُّلِ عَافِيَتِكَ',
+    'رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ',
+    'اللَّهُمَّ إِنِّي أَسْأَلُكَ حُبَّكَ وَحُبَّ مَنْ يُحِبُّكَ',
+    'اللَّهُمَّ طَهِّرْ قَلْبِي مِنَ النِّفَاقِ وَعَمَلِي مِنَ الرِّيَاءِ',
+    'اللَّهُمَّ اجْعَلْ خَيْرَ عُمُرِي آخِرَهُ وَخَيْرَ عَمَلِي خَاتِمَتَهُ',
+    'اللَّهُمَّ أَرِنِي الْحَقَّ حَقًّا وَارْزُقْنِي اتِّبَاعَهُ',
+    'رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ',
+    'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْجَنَّةَ وَأَعُوذُ بِكَ مِنَ النَّارِ',
+    'اللَّهُمَّ يَسِّرْ لِي أَمْرِي وَاشْرَحْ لِي صَدْرِي',
+    'اللَّهُمَّ لَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ',
+    'اللَّهُمَّ انْفَعْنِي بِمَا عَلَّمْتَنِي وَعَلِّمْنِي مَا يَنْفَعُنِي',
+    'اللَّهُمَّ إِنِّي أَسْأَلُكَ عَافِيَةً فِي الدُّنْيَا وَالْآخِرَةِ',
+    'رَبِّ هَبْ لِي حُكْمًا وَأَلْحِقْنِي بِالصَّالِحِينَ',
+    'اللَّهُمَّ أَعْطِنِي مِنْ خَيْرِ الدُّنْيَا وَالْآخِرَةِ',
+    'اللَّهُمَّ أَعِنِّي عَلَى طَاعَتِكَ وَاجْعَلْنِي مِنْ عِبَادِكَ الصَّالِحِينَ',
+  ];
+
+  String get _todayDua {
+    final day = DateTime.now().difference(DateTime(2024, 1, 1)).inDays;
+    return _dailyDuas[day % _dailyDuas.length];
+  }
+
+
+
+
+
+  
+
+
+
+
+  
+
   final ValueNotifier<Duration> _timeRemainingNotifier =
       ValueNotifier(Duration.zero);
 
@@ -73,7 +127,7 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
   bool _isPlaying = false;
 
   Map<String, int> _prayerOffsets = {};
-  Map<String, int> _iqamaOffsets = {}; // وقت الإقامة
+  Map<String, int> _iqamaOffsets = {};
 
   bool _showWeeklyTable = false;
   bool _showDua = false;
@@ -152,12 +206,16 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
     if (savedOffsets != null) {
       try {
         _prayerOffsets = Map<String, int>.from(jsonDecode(savedOffsets));
-      } catch (e) { _prayerOffsets = {}; }
+      } catch (e) {
+        _prayerOffsets = {};
+      }
     }
     if (savedIqama != null) {
       try {
         _iqamaOffsets = Map<String, int>.from(jsonDecode(savedIqama));
-      } catch (e) { _iqamaOffsets = {}; }
+      } catch (e) {
+        _iqamaOffsets = {};
+      }
     }
   }
 
@@ -201,12 +259,19 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       );
       String city = 'موقعك';
       try {
-        final placemarks = await placemarkFromCoordinates(position.latitude, position.longitude);
+        final placemarks = await placemarkFromCoordinates(
+            position.latitude, position.longitude);
         if (placemarks.isNotEmpty) {
           final p = placemarks.first;
-          city = p.locality ?? p.subAdministrativeArea ?? p.administrativeArea ?? p.country ?? 'موقعك';
+          city = p.locality ??
+              p.subAdministrativeArea ??
+              p.administrativeArea ??
+              p.country ??
+              'موقعك';
         }
-      } catch (e) { debugPrint("⚠️ $e"); }
+      } catch (e) {
+        debugPrint("⚠️ $e");
+      }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setDouble('user_lat', position.latitude);
       await prefs.setDouble('user_lng', position.longitude);
@@ -240,7 +305,9 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
         _cityName = cachedCity;
         _buildPrayerListFromTimes();
         if (mounted) setState(() => _isLoading = false);
-      } catch (e) { debugPrint("⚠️ $e"); }
+      } catch (e) {
+        debugPrint("⚠️ $e");
+      }
     }
     if (DateTime.now().difference(_lastFetchTime).inHours >= 1) {
       if (mounted) setState(() => _isLoading = true);
@@ -254,7 +321,10 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
         await prefs.setString('cached_city', _cityName);
         _lastFetchTime = DateTime.now();
       } catch (e) {
-        if (mounted) setState(() => _errorMessage = 'تعذر تحديث الأوقات، استخدم البيانات المخزنة');
+        if (mounted) {
+          setState(() =>
+              _errorMessage = 'تعذر تحديث الأوقات، استخدم البيانات المخزنة');
+        }
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
@@ -264,7 +334,8 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
   Future<void> _fetchPrayerTimesFromAPI() async {
     final now = DateTime.now();
     final dateStr = DateFormat('dd-MM-yyyy').format(now);
-    final url = 'https://api.aladhan.com/v1/timings/$dateStr?latitude=$_userLat&longitude=$_userLng&method=4';
+    final url =
+        'https://api.aladhan.com/v1/timings/$dateStr?latitude=$_userLat&longitude=$_userLng&method=4';
     try {
       final response = await http.get(Uri.parse(url));
       if (response.statusCode == 200) {
@@ -272,12 +343,17 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
         if (data['code'] == 200) {
           final timings = data['data']['timings'];
           _prayerTimes = {
-            'Fajr': _applyOffset('Fajr', timings['Fajr']?.toString() ?? '00:00'),
-            'Sunrise': _applyOffset('Sunrise', timings['Sunrise']?.toString() ?? '00:00'),
-            'Dhuhr': _applyOffset('Dhuhr', timings['Dhuhr']?.toString() ?? '00:00'),
+            'Fajr':
+                _applyOffset('Fajr', timings['Fajr']?.toString() ?? '00:00'),
+            'Sunrise': _applyOffset(
+                'Sunrise', timings['Sunrise']?.toString() ?? '00:00'),
+            'Dhuhr':
+                _applyOffset('Dhuhr', timings['Dhuhr']?.toString() ?? '00:00'),
             'Asr': _applyOffset('Asr', timings['Asr']?.toString() ?? '00:00'),
-            'Maghrib': _applyOffset('Maghrib', timings['Maghrib']?.toString() ?? '00:00'),
-            'Isha': _applyOffset('Isha', timings['Isha']?.toString() ?? '00:00'),
+            'Maghrib': _applyOffset(
+                'Maghrib', timings['Maghrib']?.toString() ?? '00:00'),
+            'Isha':
+                _applyOffset('Isha', timings['Isha']?.toString() ?? '00:00'),
           };
           _buildPrayerListFromTimes();
           await NotificationService.schedulePrayerNotifications(
@@ -288,7 +364,9 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
           await _updatePersistentNotification();
         }
       }
-    } catch (e) { debugPrint("⚠️ $e"); }
+    } catch (e) {
+      debugPrint("⚠️ $e");
+    }
   }
 
   String _applyOffset(String prayerName, String timeStr) {
@@ -296,17 +374,26 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
     if (offset == 0) return timeStr;
     try {
       String clean = timeStr.replaceAll(RegExp(r'\(.*\)'), '').trim();
-      clean = clean.replaceAll(RegExp(r'AM|PM', caseSensitive: false), '').trim();
+      clean =
+          clean.replaceAll(RegExp(r'AM|PM', caseSensitive: false), '').trim();
       final parts = clean.split(':');
       if (parts.length != 2) return timeStr;
       int hour = int.parse(parts[0]);
       int minute = int.parse(parts[1]);
       minute += offset;
-      while (minute >= 60) { minute -= 60; hour++; }
-      while (minute < 0) { minute += 60; hour--; }
+      while (minute >= 60) {
+        minute -= 60;
+        hour++;
+      }
+      while (minute < 0) {
+        minute += 60;
+        hour--;
+      }
       hour = hour.clamp(0, 23);
       return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
-    } catch (e) { return timeStr; }
+    } catch (e) {
+      return timeStr;
+    }
   }
 
   Future<void> _fetchWeeklyPrayers() async {
@@ -316,7 +403,8 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
     for (int i = 0; i < 7; i++) {
       final date = now.add(Duration(days: i));
       final dateStr = DateFormat('dd-MM-yyyy').format(date);
-      final url = 'https://api.aladhan.com/v1/timings/$dateStr?latitude=$_userLat&longitude=$_userLng&method=4';
+      final url =
+          'https://api.aladhan.com/v1/timings/$dateStr?latitude=$_userLat&longitude=$_userLng&method=4';
       try {
         final response = await http.get(Uri.parse(url));
         if (response.statusCode == 200) {
@@ -324,15 +412,21 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
           if (data['code'] == 200) {
             final timings = data['data']['timings'];
             weekly[DateFormat('EEEE', 'ar').format(date)] = {
-              'Fajr': _applyOffset('Fajr', timings['Fajr']?.toString() ?? '00:00'),
-              'Dhuhr': _applyOffset('Dhuhr', timings['Dhuhr']?.toString() ?? '00:00'),
+              'Fajr':
+                  _applyOffset('Fajr', timings['Fajr']?.toString() ?? '00:00'),
+              'Dhuhr': _applyOffset(
+                  'Dhuhr', timings['Dhuhr']?.toString() ?? '00:00'),
               'Asr': _applyOffset('Asr', timings['Asr']?.toString() ?? '00:00'),
-              'Maghrib': _applyOffset('Maghrib', timings['Maghrib']?.toString() ?? '00:00'),
-              'Isha': _applyOffset('Isha', timings['Isha']?.toString() ?? '00:00'),
+              'Maghrib': _applyOffset(
+                  'Maghrib', timings['Maghrib']?.toString() ?? '00:00'),
+              'Isha':
+                  _applyOffset('Isha', timings['Isha']?.toString() ?? '00:00'),
             };
           }
         }
-      } catch (e) { debugPrint("⚠️ $e"); }
+      } catch (e) {
+        debugPrint("⚠️ $e");
+      }
     }
     if (mounted) setState(() => _weeklyPrayers = weekly);
   }
@@ -343,12 +437,36 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
     final nowStr = timeFormat.format(now);
 
     List<Map<String, dynamic>> prayers = [
-      {'name': 'الفجر', 'icon': Icons.wb_twilight, 'time': _prayerTimes['Fajr']?.toString() ?? '00:00'},
-      {'name': 'الشروق', 'icon': Icons.wb_sunny, 'time': _prayerTimes['Sunrise']?.toString() ?? '00:00'},
-      {'name': 'الظهر', 'icon': Icons.light_mode, 'time': _prayerTimes['Dhuhr']?.toString() ?? '00:00'},
-      {'name': 'العصر', 'icon': Icons.wb_sunny_outlined, 'time': _prayerTimes['Asr']?.toString() ?? '00:00'},
-      {'name': 'المغرب', 'icon': Icons.nights_stay, 'time': _prayerTimes['Maghrib']?.toString() ?? '00:00'},
-      {'name': 'العشاء', 'icon': Icons.nightlight_round, 'time': _prayerTimes['Isha']?.toString() ?? '00:00'},
+      {
+        'name': 'الفجر',
+        'icon': Icons.wb_twilight_rounded,
+        'time': _prayerTimes['Fajr']?.toString() ?? '00:00'
+      },
+      {
+        'name': 'الشروق',
+        'icon': Icons.wb_sunny_rounded,
+        'time': _prayerTimes['Sunrise']?.toString() ?? '00:00'
+      },
+      {
+        'name': 'الظهر',
+        'icon': Icons.light_mode_rounded,
+        'time': _prayerTimes['Dhuhr']?.toString() ?? '00:00'
+      },
+      {
+        'name': 'العصر',
+        'icon': Icons.wb_sunny_outlined,
+        'time': _prayerTimes['Asr']?.toString() ?? '00:00'
+      },
+      {
+        'name': 'المغرب',
+        'icon': Icons.nights_stay_rounded,
+        'time': _prayerTimes['Maghrib']?.toString() ?? '00:00'
+      },
+      {
+        'name': 'العشاء',
+        'icon': Icons.nightlight_round,
+        'time': _prayerTimes['Isha']?.toString() ?? '00:00'
+      },
     ];
 
     String nextName = 'العشاء';
@@ -358,7 +476,9 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
     for (var prayer in prayers) {
       final prayerTimeStr = (prayer['time'] ?? '00:00').toString();
       String cleanTime = prayerTimeStr.replaceAll(RegExp(r'\(.*\)'), '').trim();
-      cleanTime = cleanTime.replaceAll(RegExp(r'AM|PM', caseSensitive: false), '').trim();
+      cleanTime = cleanTime
+          .replaceAll(RegExp(r'AM|PM', caseSensitive: false), '')
+          .trim();
       try {
         final prayerTime = DateFormat('HH:mm').parse(cleanTime);
         final nowTime = DateFormat('HH:mm').parse(nowStr);
@@ -370,7 +490,9 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
         } else {
           prayer['isNext'] = false;
         }
-      } catch (e) { prayer['isNext'] = false; }
+      } catch (e) {
+        prayer['isNext'] = false;
+      }
     }
 
     if (!foundNext) {
@@ -378,13 +500,18 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       try {
         final fajrRaw = (_prayerTimes['Fajr'] ?? '00:00').toString();
         final fajrStr = fajrRaw.replaceAll(RegExp(r'\(.*\)'), '').trim();
-        final cleanFajr = fajrStr.replaceAll(RegExp(r'AM|PM', caseSensitive: false), '').trim();
+        final cleanFajr = fajrStr
+            .replaceAll(RegExp(r'AM|PM', caseSensitive: false), '')
+            .trim();
         final fajrTime = DateFormat('HH:mm').parse(cleanFajr);
         final nowTime = DateFormat('HH:mm').parse(nowStr);
-        final secondsToMidnight = (24 * 3600) - (nowTime.hour * 3600 + nowTime.minute * 60);
+        final secondsToMidnight =
+            (24 * 3600) - (nowTime.hour * 3600 + nowTime.minute * 60);
         final fajrSeconds = fajrTime.hour * 3600 + fajrTime.minute * 60;
         remaining = Duration(seconds: secondsToMidnight + fajrSeconds);
-      } catch (e) { remaining = const Duration(hours: 8); }
+      } catch (e) {
+        remaining = const Duration(hours: 8);
+      }
       prayers.first['isNext'] = true;
     }
 
@@ -423,7 +550,9 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
         hijriDate: hijri,
         city: _cityName,
       );
-    } catch (e) { debugPrint("⚠️ $e"); }
+    } catch (e) {
+      debugPrint("⚠️ $e");
+    }
   }
 
   DateTime? _calculateNextPrayerTime() {
@@ -431,7 +560,10 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       final now = DateTime.now();
       for (var prayer in _prayerList) {
         final timeStr = (prayer['time'] ?? '').toString();
-        final cleanTime = timeStr.replaceAll(RegExp(r'\(.*\)'), '').replaceAll(RegExp(r'AM|PM', caseSensitive: false), '').trim();
+        final cleanTime = timeStr
+            .replaceAll(RegExp(r'\(.*\)'), '')
+            .replaceAll(RegExp(r'AM|PM', caseSensitive: false), '')
+            .trim();
         if (cleanTime.isEmpty) continue;
         final parts = cleanTime.split(':');
         if (parts.length != 2) continue;
@@ -442,7 +574,9 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
         if (prayerTime.isAfter(now)) return prayerTime;
       }
       return null;
-    } catch (e) { return null; }
+    } catch (e) {
+      return null;
+    }
   }
 
   void _checkAdhanTime() {
@@ -452,8 +586,12 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
     for (var prayer in _prayerList) {
       final name = prayer['name'] as String;
       final time = (prayer['time'] ?? '').toString();
-      final cleanTime = time.replaceAll(RegExp(r'\(.*\)'), '').replaceAll(RegExp(r'AM|PM', caseSensitive: false), '').trim();
-      if (cleanTime == currentTime && _lastAdhanTriggeredPrayer != '$name-$currentTime') {
+      final cleanTime = time
+          .replaceAll(RegExp(r'\(.*\)'), '')
+          .replaceAll(RegExp(r'AM|PM', caseSensitive: false), '')
+          .trim();
+      if (cleanTime == currentTime &&
+          _lastAdhanTriggeredPrayer != '$name-$currentTime') {
         if (name.contains('الشروق')) continue;
         _lastAdhanTriggeredPrayer = '$name-$currentTime';
         _triggerAdhanAutomatically(name);
@@ -463,32 +601,38 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
   }
 
   Future<bool> _playAdhanFromAssets(String muezzinId) async {
-    final assetSourcePath = await AdhanDownloadService.getAssetSourcePath(muezzinId);
+    final assetSourcePath =
+        await AdhanDownloadService.getAssetSourcePath(muezzinId);
     if (assetSourcePath == null) return false;
     try {
       await _audioPlayer.stop();
       await _audioPlayer.setVolume(1.0);
       await _audioPlayer.play(AssetSource(assetSourcePath));
       return true;
-    } catch (e) { return false; }
+    } catch (e) {
+      return false;
+    }
   }
 
   Future<void> _triggerAdhanAutomatically(String prayerName) async {
+    if (mounted) {
+      Navigator.of(context).push(MaterialPageRoute(
+        builder: (context) => AdhanScreen(
+          prayerName: prayerName,
+          prayerTime: _prayerTimes[prayerName]?.toString() ?? '--:--',
+          cityName: _cityName,
+          muezzinName: _selectedMuezzinId,
+          isIqamaOnly: false,
+        ),
+      ));
+    }
+
     try {
-      final started = await _playAdhanFromAssets(_selectedMuezzinId);
-      if (!started) {
-        await _playDuaAfterAdhan();
-        return;
-      }
-      if (mounted) setState(() => _isPlaying = true);
-      try { await _audioPlayer.onPlayerComplete.first.timeout(const Duration(minutes: 10)); } catch (timeoutError) { debugPrint('⚠️ audio timeout: $timeoutError'); }
-      if (mounted) setState(() => _isPlaying = false);
-      await Future.delayed(const Duration(milliseconds: 800));
+      await Future.delayed(const Duration(seconds: 5));
       await _playDuaAfterAdhan();
       _scheduleIqama(prayerName);
     } catch (e) {
-      if (mounted) setState(() => _isPlaying = false);
-      try { await _playDuaAfterAdhan(); } catch (duaError) { debugPrint('⚠️ dua error: $duaError'); }
+      debugPrint('⚠️ Error in triggerAdhan: $e');
     }
   }
 
@@ -498,7 +642,17 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
     _showSnack('🕌 سيتم رفع الإقامة بعد $iqamaDelay دقيقة');
     _iqamaTimer = Timer(Duration(minutes: iqamaDelay), () {
       _showSnack('🕌 حان وقت الإقامة لصلاة $prayerName');
-      NotificationService.showTestIqamaNotification();
+      if (mounted) {
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (context) => AdhanScreen(
+            prayerName: prayerName,
+            prayerTime: '',
+            cityName: _cityName,
+            muezzinName: _selectedMuezzinId,
+            isIqamaOnly: true,
+          ),
+        ));
+      }
     });
   }
 
@@ -509,7 +663,13 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       await duaPlayer.play(AssetSource('adhan/dua/dua_after_adhan.mp3'));
       await duaPlayer.onPlayerComplete.first;
       await duaPlayer.dispose();
-    } catch (e) { try { await duaPlayer.dispose(); } catch (_) { debugPrint("⚠️ ignored"); } }
+    } catch (e) {
+      try {
+        await duaPlayer.dispose();
+      } catch (_) {
+        debugPrint("⚠️ ignored");
+      }
+    }
   }
 
   Future<void> _playAdhan(String prayerName) async {
@@ -521,7 +681,12 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       }
       if (mounted) setState(() => _isPlaying = true);
       _showSnack('🔊 تشغيل الأذان لصلاة $prayerName');
-      try { await _audioPlayer.onPlayerComplete.first.timeout(const Duration(minutes: 10)); } catch (_) { debugPrint("⚠️ ignored"); }
+      try {
+        await _audioPlayer.onPlayerComplete.first
+            .timeout(const Duration(minutes: 10));
+      } catch (_) {
+        debugPrint("⚠️ ignored");
+      }
       if (mounted) setState(() => _isPlaying = false);
       await Future.delayed(const Duration(milliseconds: 500));
       await _playDuaAfterAdhan();
@@ -531,7 +696,9 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
         await Future.delayed(const Duration(seconds: 5));
         if (mounted) setState(() => _showDua = false);
       }
-    } catch (e) { if (mounted) setState(() => _isPlaying = false); }
+    } catch (e) {
+      if (mounted) setState(() => _isPlaying = false);
+    }
   }
 
   Future<void> _stopAudio() async {
@@ -548,17 +715,25 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       } else {
         _showSnack('⚠️ تعذر فتح منصة إحسان');
       }
-    } catch (e) { _showSnack('⚠️ خطأ: $e'); }
+    } catch (e) {
+      _showSnack('⚠️ خطأ: $e');
+    }
   }
 
   void _openKidsStories() {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => const KidsStoriesScreen()));
+    Navigator.push(
+        context, MaterialPageRoute(builder: (_) => const KidsStoriesScreen()));
   }
 
   void _showSnack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
+      SnackBar(
+        backgroundColor: LuxuryPalette.midnightBottom,
+        content:
+            Text(msg, style: const TextStyle(color: LuxuryPalette.textPrimary)),
+        duration: const Duration(seconds: 3),
+      ),
     );
   }
 
@@ -583,64 +758,135 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
       barrierDismissible: true,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1C2541),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          backgroundColor: const Color(0xFF0E192E),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(
+                color: LuxuryPalette.goldPrimary.withValues(alpha: 0.45)),
+          ),
           title: Text(
             '⚙️ إعدادات صلاة $prayerName',
-            style: const TextStyle(color: Color(0xFF4A90E2)),
+            style: const TextStyle(
+              color: LuxuryPalette.goldSoft,
+              fontFamily: 'Amiri',
+              fontWeight: FontWeight.bold,
+              fontSize: 20,
+            ),
           ),
           content: StatefulBuilder(
             builder: (context, setDialogState) {
-              final validValue = NotificationService.muezzins.any((m) => m['file'] == tempMuezzinId)
-                  ? tempMuezzinId : 'adhan_sudais';
+              final validValue = NotificationService.muezzins
+                      .any((m) => m['file'] == tempMuezzinId)
+                  ? tempMuezzinId
+                  : 'adhan_sudais';
 
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('🎙️ تغيير صوت الأذان:', style: TextStyle(color: Colors.white70, fontSize: 14)),
+                  const Text(
+                    '🎙️ تغيير صوت الأذان:',
+                    style: TextStyle(
+                        color: LuxuryPalette.textMuted, fontSize: 13.5),
+                  ),
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0B132B),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF4A90E2).withValues(alpha: 0.3)),
+                      color: LuxuryPalette.midnightTop,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color:
+                            LuxuryPalette.goldPrimary.withValues(alpha: 0.35),
+                      ),
                     ),
                     child: DropdownButton<String>(
                       value: validValue,
-                      dropdownColor: const Color(0xFF1C2541),
-                      style: const TextStyle(color: Color(0xFF0B132B)),
+                      dropdownColor: const Color(0xFF0E192E),
+                      style: const TextStyle(color: LuxuryPalette.textPrimary),
                       underline: const SizedBox(),
                       isExpanded: true,
-                      items: NotificationService.muezzins.map((m) {
-                        return DropdownMenuItem<String>(value: m['file']!, child: Text(m['name']!));
-                      }).toList(),
-                      onChanged: (value) { if (value != null) setDialogState(() => tempMuezzinId = value); },
+                      items: () {
+                        final seen = <String>{};
+                        final list = <DropdownMenuItem<String>>[];
+                        for (final m in NotificationService.muezzins) {
+                          final v = m['file'] ?? '';
+                          if (v.isEmpty || !seen.add(v)) continue;
+                          list.add(DropdownMenuItem<String>(
+                            value: v,
+                            child: Text(m['name']!),
+                          ));
+                        }
+                        return list;
+                      }(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => tempMuezzinId = value);
+                        }
+                      },
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('⏱️ تعديل وقت الأذان يدوياً:', style: TextStyle(color: Colors.white70, fontSize: 14)),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(icon: const Icon(Icons.remove, color: Color(0xFF4A90E2)), onPressed: () => setDialogState(() => tempOffset -= 1)),
-                      Text('$tempOffset دقيقة', style: const TextStyle(color: Color(0xFF0B132B), fontSize: 18)),
-                      IconButton(icon: const Icon(Icons.add, color: Color(0xFF4A90E2)), onPressed: () => setDialogState(() => tempOffset += 1)),
-                    ],
+                  const Text(
+                    '⏱️ تعديل وقت الأذان يدوياً:',
+                    style: TextStyle(
+                        color: LuxuryPalette.textMuted, fontSize: 13.5),
                   ),
-                  const SizedBox(height: 16),
-                  const Text('🕌 وقت الإقامة بعد الأذان:', style: TextStyle(color: Colors.white70, fontSize: 14)),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.remove, color: Colors.green),
-                        onPressed: () { if (tempIqama > 0) setDialogState(() => tempIqama -= 5); },
+                        icon: const Icon(Icons.remove_circle_outline,
+                            color: LuxuryPalette.goldPrimary),
+                        onPressed: () => setDialogState(() => tempOffset -= 1),
                       ),
-                      Text('$tempIqama دقيقة', style: const TextStyle(color: Color(0xFF0B132B), fontSize: 18)),
-                      IconButton(icon: const Icon(Icons.add, color: Colors.green), onPressed: () => setDialogState(() => tempIqama += 5)),
+                      Text(
+                        '$tempOffset دقيقة',
+                        style: const TextStyle(
+                          color: LuxuryPalette.textPrimary,
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.add_circle_outline,
+                            color: LuxuryPalette.goldPrimary),
+                        onPressed: () => setDialogState(() => tempOffset += 1),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    '🕌 وقت الإقامة بعد الأذان:',
+                    style: TextStyle(
+                        color: LuxuryPalette.textMuted, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.remove_circle_outline,
+                            color: LuxuryPalette.goldSoft),
+                        onPressed: () {
+                          if (tempIqama > 0) {
+                            setDialogState(() => tempIqama -= 5);
+                          }
+                        },
+                      ),
+                      Text(
+                        '$tempIqama دقيقة',
+                        style: const TextStyle(
+                          color: LuxuryPalette.textPrimary,
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.add_circle_outline,
+                            color: LuxuryPalette.goldSoft),
+                        onPressed: () => setDialogState(() => tempIqama += 5),
+                      ),
                     ],
                   ),
                 ],
@@ -650,30 +896,54 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('إلغاء', style: TextStyle(color: Colors.grey)),
+              child: const Text(
+                'إلغاء',
+                style: TextStyle(color: LuxuryPalette.textMuted),
+              ),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4A90E2), foregroundColor: Colors.black),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: LuxuryPalette.goldPrimary,
+                foregroundColor: LuxuryPalette.midnightTop,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
               onPressed: () async {
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.setString('selected_muezzin', tempMuezzinId);
                 await NotificationService.setSelectedMuezzin(tempMuezzinId);
-                
-                if (tempOffset != 0) { _prayerOffsets[prayerName] = tempOffset; } else { _prayerOffsets.remove(prayerName); }
+
+                if (tempOffset != 0) {
+                  _prayerOffsets[prayerName] = tempOffset;
+                } else {
+                  _prayerOffsets.remove(prayerName);
+                }
                 _iqamaOffsets[prayerName] = tempIqama;
-                
-                await prefs.setString('prayer_offsets', jsonEncode(_prayerOffsets));
-                await prefs.setString('iqama_offsets', jsonEncode(_iqamaOffsets));
-                
-                final matching = NotificationService.muezzins.firstWhere((m) => m['file'] == tempMuezzinId, orElse: () => NotificationService.muezzins.first);
+
+                await prefs.setString(
+                    'prayer_offsets', jsonEncode(_prayerOffsets));
+                await prefs.setString(
+                    'iqama_offsets', jsonEncode(_iqamaOffsets));
+
+                final matching = NotificationService.muezzins.firstWhere(
+                  (m) => m['file'] == tempMuezzinId,
+                  orElse: () => NotificationService.muezzins.first,
+                );
                 if (mounted) {
-                  setState(() { _selectedMuezzinId = tempMuezzinId; _selectedMuezzinName = matching['name'] ?? 'مؤذن'; });
+                  setState(() {
+                    _selectedMuezzinId = tempMuezzinId;
+                    _selectedMuezzinName = matching['name'] ?? 'مؤذن';
+                  });
                 }
                 if (!context.mounted) return;
                 Navigator.pop(context);
                 _loadLocationAndFetchTimes();
               },
-              child: const Text('تطبيق'),
+              child: const Text(
+                'تطبيق',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         );
@@ -683,24 +953,50 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
 
   Widget _buildDuaScreen() {
     return Container(
-      color: Colors.black87,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [LuxuryPalette.midnightTop, LuxuryPalette.midnightBottom],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      ),
       child: Center(
-        child: ProCard(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.mosque, color: Color(0xFF4A90E2), size: 60),
-              const SizedBox(height: 16),
-              const Text('دعاء الأذان', style: TextStyle(color: Color(0xFF4A90E2), fontSize: 22, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
-              const Text(
-                'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF0B132B), fontSize: 18, fontFamily: 'Amiri', height: 1.8),
-              ),
-              const SizedBox(height: 20),
-              const CircularProgressIndicator(color: Color(0xFF4A90E2), strokeWidth: 2),
-            ],
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: LuxuryGlassCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.mosque_rounded,
+                    color: LuxuryPalette.goldPrimary, size: 54),
+                const SizedBox(height: 14),
+                const Text(
+                  'دعاء الأذان',
+                  style: TextStyle(
+                    color: LuxuryPalette.goldSoft,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Amiri',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: LuxuryPalette.textPrimary,
+                    fontSize: 19,
+                    fontFamily: 'Amiri',
+                    height: 1.85,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const CircularProgressIndicator(
+                  color: LuxuryPalette.goldPrimary,
+                  strokeWidth: 2,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -708,7 +1004,58 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
   }
 
   void _openQiblaScreen() {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => const QiblaScreen()));
+    Navigator.push(
+        context, MaterialPageRoute(builder: (_) => const QiblaScreen()));
+  }
+
+  Widget _buildQuickActionChip({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool isActive = false,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive
+              ? LuxuryPalette.goldPrimary.withValues(alpha: 0.24)
+              : const Color(0xFF0E192E).withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isActive
+                ? LuxuryPalette.goldPrimary
+                : LuxuryPalette.goldPrimary.withValues(alpha: 0.26),
+            width: isActive ? 1.3 : 0.9,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color:
+                  isActive ? LuxuryPalette.goldSoft : LuxuryPalette.goldPrimary,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                color: isActive
+                    ? LuxuryPalette.goldSoft
+                    : LuxuryPalette.textPrimary,
+                fontSize: 10.5,
+                fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -718,138 +1065,260 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
 
     final now = DateTime.now();
     String gregorianDate;
-    try { gregorianDate = DateFormat('dd MMMM yyyy', lang).format(now); } catch (e) { gregorianDate = DateFormat('dd MMMM yyyy', 'ar').format(now); }
+    try {
+      gregorianDate = DateFormat('dd MMMM yyyy', lang).format(now);
+    } catch (e) {
+      gregorianDate = DateFormat('dd MMMM yyyy', 'ar').format(now);
+    }
     String hijriDate = '';
-    try { hijriDate = HijriService.getHijriDate(now); } catch (e) { hijriDate = ''; }
+    try {
+      hijriDate = HijriService.getHijriDate(now);
+    } catch (e) {
+      hijriDate = '';
+    }
 
-    return Scaffold(
-      body: Stack(
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [LuxuryPalette.midnightTop, LuxuryPalette.midnightBottom],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      ),
+      child: Stack(
         children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment.center,
-                radius: 1.0,
-                colors: [Color(0xFF0B132B), Color(0xFF1C2541)],
-                stops: [0.3, 1.0],
-              ),
+          Positioned.fill(
+            child: CustomPaint(
+              painter: IslamicBackgroundPainter(),
             ),
           ),
-          CustomPaint(painter: IslamicBackgroundPainter(), size: MediaQuery.of(context).size),
           SafeArea(
+            top: false,
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF4A90E2)))
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: LuxuryPalette.goldPrimary,
+                    ),
+                  )
                 : Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.location_on, color: Color(0xFF4A90E2), size: 16),
-                                    const SizedBox(width: 6),
-                                    Text(_cityName, style: const TextStyle(color: Color(0xFF0B132B), fontSize: 18, fontWeight: FontWeight.bold)),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                Text('👤 $_userName', style: const TextStyle(color: Colors.white54, fontSize: 12)),
-                              ],
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.location_on_rounded,
+                                        color: LuxuryPalette.goldPrimary,
+                                        size: 17,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: Text(
+                                          _cityName,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: LuxuryPalette.textPrimary,
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.bold,
+                                            fontFamily: 'Amiri',
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '👤 $_userName',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: LuxuryPalette.textMuted,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                Text(gregorianDate, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                                Text(
+                                  gregorianDate,
+                                  style: const TextStyle(
+                                    color: LuxuryPalette.textMuted,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
                                 if (hijriDate.isNotEmpty) ...[
                                   const SizedBox(height: 2),
-                                  Text(hijriDate, style: const TextStyle(color: Color(0xFF4A90E2), fontSize: 12, fontWeight: FontWeight.bold)),
+                                  Text(
+                                    hijriDate,
+                                    style: const TextStyle(
+                                      color: LuxuryPalette.goldSoft,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                 ],
                               ],
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
-
-                        // ✅ شريط المؤذن بتصميم زجاجي
-                        ProCard(
+                        LuxuryGlassCard(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
                           child: Row(
                             children: [
-                              const Icon(Icons.volume_up, color: Color(0xFF4A90E2), size: 16),
+                              const Icon(
+                                Icons.record_voice_over_rounded,
+                                color: LuxuryPalette.goldPrimary,
+                                size: 18,
+                              ),
                               const SizedBox(width: 8),
-                              Text('المؤذن: $_selectedMuezzinName', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                              Expanded(
+                                child: Text(
+                                  'المؤذن: $_selectedMuezzinName',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: LuxuryPalette.textPrimary,
+                                    fontSize: 12.5,
+                                    fontFamily: 'Amiri',
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: Text(
+                                  _todayDua,
+                                  textAlign: TextAlign.left,
+                                  style: TextStyle(
+                                    color: LuxuryPalette.goldSoft.withValues(alpha: 0.8),
+                                    fontSize: 11,
+                                    fontFamily: 'Amiri',
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 12),
-
-                        // ✅ الأزرار بتصميم احترافي (بدون صور خارجية)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            ProButton(
-                              icon: Icons.calendar_view_week,
-                              label: '7 أيام',
-                              onTap: () {
-                                setState(() => _showWeeklyTable = !_showWeeklyTable);
-                                if (_showWeeklyTable) _fetchWeeklyPrayers();
-                              },
-                              isActive: _showWeeklyTable,
-                            ),
-                            ProButton(
-                              icon: Icons.explore,
-                              label: 'القبلة',
-                              onTap: _openQiblaScreen,
-                            ),
-                            ProButton(
-                              icon: Icons.child_care,
-                              label: 'قصص أطفال',
-                              onTap: _openKidsStories,
-                            ),
-                            ProButton(
-                              icon: Icons.volunteer_activism,
-                              label: 'تبرع',
-                              onTap: _openDonation,
-                            ),
-                            ProButton(
-                              icon: Icons.my_location,
-                              label: _isDetectingLocation ? 'جاري...' : 'موقعي',
-                              onTap: _detectLocationAutomatically,
-                              isActive: _isDetectingLocation,
-                            ),
-                          ],
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _buildQuickActionChip(
+                                icon: Icons.calendar_view_week_rounded,
+                                label: '7 أيام',
+                                onTap: () {
+                                  setState(() =>
+                                      _showWeeklyTable = !_showWeeklyTable);
+                                  if (_showWeeklyTable) _fetchWeeklyPrayers();
+                                },
+                                isActive: _showWeeklyTable,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildQuickActionChip(
+                                icon: Icons.explore_rounded,
+                                label: 'القبلة',
+                                onTap: _openQiblaScreen,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildQuickActionChip(
+                                icon: Icons.auto_stories_rounded,
+                                label: 'قصص أطفال',
+                                onTap: _openKidsStories,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildQuickActionChip(
+                                icon: Icons.volunteer_activism_rounded,
+                                label: 'تبرع',
+                                onTap: _openDonation,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildQuickActionChip(
+                                icon: Icons.my_location_rounded,
+                                label:
+                                    _isDetectingLocation ? 'جاري...' : 'موقعي',
+                                onTap: _detectLocationAutomatically,
+                                isActive: _isDetectingLocation,
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 12),
-
-                        // ✅ جدول الأيام السبعة بتصميم زجاجي
-                        if (_showWeeklyTable && _weeklyPrayers.isNotEmpty)
-                          ProCard(
+                        const SizedBox(height: 10),
+                        if (_showWeeklyTable && _weeklyPrayers.isNotEmpty) ...[
+                          LuxuryGlassCard(
+                            padding: const EdgeInsets.all(12),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('📅 الأيام السبعة القادمة', style: TextStyle(color: Color(0xFF4A90E2), fontSize: 14, fontWeight: FontWeight.bold)),
+                                const Text(
+                                  '📅 الأيام السبعة القادمة',
+                                  style: TextStyle(
+                                    color: LuxuryPalette.goldSoft,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                                 const SizedBox(height: 8),
                                 ..._weeklyPrayers.entries.map((entry) {
                                   final day = entry.key;
-                                  final times = entry.value as Map<String, dynamic>;
+                                  final times =
+                                      entry.value as Map<String, dynamic>;
                                   return Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 3),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text(day, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                                        Row(
-                                          children: [
-                                            _buildMiniTime('فجر', times['Fajr']?.toString() ?? '--'),
-                                            _buildMiniTime('ظهر', times['Dhuhr']?.toString() ?? '--'),
-                                            _buildMiniTime('عصر', times['Asr']?.toString() ?? '--'),
-                                            _buildMiniTime('مغرب', times['Maghrib']?.toString() ?? '--'),
-                                            _buildMiniTime('عشاء', times['Isha']?.toString() ?? '--'),
-                                          ],
+                                        Text(
+                                          day,
+                                          style: const TextStyle(
+                                            color: LuxuryPalette.textPrimary,
+                                            fontSize: 11.5,
+                                          ),
+                                        ),
+                                        SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: Row(
+                                            children: [
+                                              _buildMiniTime(
+                                                  'فجر',
+                                                  times['Fajr']?.toString() ??
+                                                      '--'),
+                                              _buildMiniTime(
+                                                  'ظهر',
+                                                  times['Dhuhr']?.toString() ??
+                                                      '--'),
+                                              _buildMiniTime(
+                                                  'عصر',
+                                                  times['Asr']?.toString() ??
+                                                      '--'),
+                                              _buildMiniTime(
+                                                  'مغرب',
+                                                  times['Maghrib']
+                                                          ?.toString() ??
+                                                      '--'),
+                                              _buildMiniTime(
+                                                  'عشاء',
+                                                  times['Isha']?.toString() ??
+                                                      '--'),
+                                            ],
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -858,43 +1327,98 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
                               ],
                             ),
                           ),
-
-                        // ✅ الصلاة القادمة بتصميم زجاجي احترافي
-                        ProCard(
+                          const SizedBox(height: 10),
+                        ],
+                        LuxuryGlassCard(
+                          padding: const EdgeInsets.all(16),
                           child: Column(
                             children: [
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const Text('الصلاة القادمة', style: TextStyle(color: Colors.white54, fontSize: 12)),
-                                      const SizedBox(height: 6),
-                                      Text(_nextPrayer, style: const TextStyle(color: Color(0xFF4A90E2), fontSize: 24, fontWeight: FontWeight.bold)),
+                                      const Text(
+                                        'الصلاة القادمة',
+                                        style: TextStyle(
+                                          color: LuxuryPalette.textMuted,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _nextPrayer,
+                                        style: const TextStyle(
+                                          color: LuxuryPalette.goldSoft,
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.bold,
+                                          fontFamily: 'Amiri',
+                                        ),
+                                      ),
                                     ],
                                   ),
                                   GestureDetector(
-                                    onTap: _isPlaying ? _stopAudio : () => _playAdhan(_nextPrayer),
+                                    onTap: _isPlaying
+                                        ? _stopAudio
+                                        : () => _playAdhan(_nextPrayer),
                                     child: Container(
                                       padding: const EdgeInsets.all(14),
-                                      decoration: const BoxDecoration(color: Color(0xFF4A90E2), shape: BoxShape.circle),
-                                      child: Icon(_isPlaying ? Icons.stop : Icons.play_arrow, color: const Color(0xFF0B132B), size: 28),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [
+                                            LuxuryPalette.goldSoft,
+                                            LuxuryPalette.goldPrimary,
+                                          ],
+                                        ),
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: LuxuryPalette.goldPrimary
+                                                .withValues(alpha: 0.35),
+                                            blurRadius: 12,
+                                          ),
+                                        ],
+                                      ),
+                                      child: Icon(
+                                        _isPlaying
+                                            ? Icons.stop_rounded
+                                            : Icons.play_arrow_rounded,
+                                        color: LuxuryPalette.midnightTop,
+                                        size: 28,
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 12),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Text('الوقت المتبقي', style: TextStyle(color: Colors.white54, fontSize: 14)),
+                                  const Text(
+                                    'الوقت المتبقي',
+                                    style: TextStyle(
+                                      color: LuxuryPalette.textMuted,
+                                      fontSize: 13,
+                                    ),
+                                  ),
                                   ValueListenableBuilder(
                                     valueListenable: _timeRemainingNotifier,
                                     builder: (context, value, child) {
                                       return Text(
                                         _formatDuration(value),
-                                        style: const TextStyle(color: Color(0xFF0B132B), fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 2),
+                                        style: const TextStyle(
+                                          color: LuxuryPalette.textPrimary,
+                                          fontSize: 21,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 1.8,
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures()
+                                          ],
+                                        ),
                                       );
                                     },
                                   ),
@@ -902,63 +1426,118 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
                               ),
                               const SizedBox(height: 8),
                               LinearProgressIndicator(
-                                value: 1 - (_timeRemainingNotifier.value.inSeconds / 86400).clamp(0.0, 1.0),
+                                value: (1 -
+                                        (_timeRemainingNotifier
+                                                .value.inSeconds /
+                                            86400))
+                                    .clamp(0.0, 1.0),
                                 backgroundColor: Colors.white12,
-                                color: const Color(0xFF4A90E2),
+                                color: LuxuryPalette.goldPrimary,
                                 minHeight: 4,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 16),
-
-                        // ✅ قائمة الصلوات
+                        const SizedBox(height: 12),
                         Expanded(
                           child: ListView.builder(
                             itemCount: _prayerList.length,
                             itemBuilder: (context, index) {
                               final prayer = _prayerList[index];
                               final isNext = prayer['isNext'] ?? false;
-                              final prayerName = prayer['name']?.toString() ?? '';
-                              return Material(
-                                color: Colors.transparent,
-                                child: Container(
-                                  margin: const EdgeInsets.only(bottom: 6),
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                  decoration: BoxDecoration(
-                                    color: isNext ? const Color(0xFF4A90E2).withValues(alpha: 0.15) : const Color(0xFF1C2541).withValues(alpha: 0.5),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: isNext ? const Color(0xFF4A90E2) : Colors.white12, width: isNext ? 1.5 : 0.5),
+                              final prayerName =
+                                  prayer['name']?.toString() ?? '';
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 7),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: isNext
+                                      ? LuxuryPalette.goldPrimary
+                                          .withValues(alpha: 0.16)
+                                      : const Color(0xFF0E192E)
+                                          .withValues(alpha: 0.65),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: isNext
+                                        ? LuxuryPalette.goldPrimary
+                                        : LuxuryPalette.goldPrimary
+                                            .withValues(alpha: 0.2),
+                                    width: isNext ? 1.4 : 0.8,
                                   ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Icon(prayer['icon'] as IconData? ?? Icons.access_time, color: isNext ? const Color(0xFF4A90E2) : Colors.grey, size: 22),
-                                          const SizedBox(width: 14),
-                                          Text(prayerName, style: TextStyle(color: isNext ? const Color(0xFF4A90E2) : Colors.white, fontSize: 15, fontWeight: isNext ? FontWeight.bold : FontWeight.normal)),
-                                        ],
-                                      ),
-                                      Row(
-                                        children: [
-                                          IconButton(
-                                            icon: const Icon(Icons.settings, color: Color(0xFF4A90E2), size: 16),
-                                            onPressed: () => _showPrayerSettings(prayerName),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          prayer['icon'] as IconData? ??
+                                              Icons.access_time_rounded,
+                                          color: isNext
+                                              ? LuxuryPalette.goldSoft
+                                              : LuxuryPalette.textMuted,
+                                          size: 21,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Text(
+                                          prayerName,
+                                          style: TextStyle(
+                                            color: isNext
+                                                ? LuxuryPalette.goldSoft
+                                                : LuxuryPalette.textPrimary,
+                                            fontSize: 15.5,
+                                            fontFamily: 'Amiri',
+                                            fontWeight: isNext
+                                                ? FontWeight.bold
+                                                : FontWeight.w500,
                                           ),
-                                          IconButton(
-                                            icon: const Icon(Icons.volume_up, color: Color(0xFF4A90E2), size: 16),
-                                            onPressed: () => _playAdhan(prayerName),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      children: [
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          icon: const Icon(
+                                            Icons.settings_rounded,
+                                            color: LuxuryPalette.goldPrimary,
+                                            size: 17,
                                           ),
-                                          Text(
-                                            prayer['time']?.toString() ?? '--:--',
-                                            style: TextStyle(color: isNext ? const Color(0xFF4A90E2) : Colors.white70, fontSize: 15, fontWeight: isNext ? FontWeight.bold : FontWeight.normal),
+                                          onPressed: () =>
+                                              _showPrayerSettings(prayerName),
+                                        ),
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          icon: const Icon(
+                                            Icons.volume_up_rounded,
+                                            color: LuxuryPalette.goldPrimary,
+                                            size: 17,
                                           ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
+                                          onPressed: () =>
+                                              _playAdhan(prayerName),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          prayer['time']?.toString() ?? '--:--',
+                                          style: TextStyle(
+                                            color: isNext
+                                                ? LuxuryPalette.goldSoft
+                                                : LuxuryPalette.textPrimary,
+                                            fontSize: 15,
+                                            fontWeight: isNext
+                                                ? FontWeight.bold
+                                                : FontWeight.w600,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures()
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                               );
                             },
@@ -966,8 +1545,14 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
                         ),
                         if (_errorMessage.isNotEmpty)
                           Padding(
-                            padding: const EdgeInsets.only(top: 8.0),
-                            child: Text(_errorMessage, style: const TextStyle(color: Colors.orange, fontSize: 12)),
+                            padding: const EdgeInsets.only(top: 6.0),
+                            child: Text(
+                              _errorMessage,
+                              style: const TextStyle(
+                                color: LuxuryPalette.goldSoft,
+                                fontSize: 11.5,
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -981,9 +1566,21 @@ class _PrayerTabState extends State<PrayerTab> with WidgetsBindingObserver {
   Widget _buildMiniTime(String name, String time) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      decoration: BoxDecoration(color: const Color(0xFF0B132B).withValues(alpha: 0.5), borderRadius: BorderRadius.circular(4)),
-      child: Text('$name: $time', style: const TextStyle(color: Colors.white54, fontSize: 9)),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      decoration: BoxDecoration(
+        color: LuxuryPalette.midnightTop.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: LuxuryPalette.goldPrimary.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Text(
+        '$name: $time',
+        style: const TextStyle(
+          color: LuxuryPalette.textMuted,
+          fontSize: 9,
+        ),
+      ),
     );
   }
 }

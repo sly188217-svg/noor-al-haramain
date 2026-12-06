@@ -29,19 +29,21 @@ dependencies:
   purchases_flutter: ^10.12.0
 
   # ═══════════════════════════════════════════════════════════
-  # 🎤 التسجيل الصوتي + TTS
+  # 🎤 التسجيل الصوتي + TTS + المساعد
   # ═══════════════════════════════════════════════════════════
   record: ^7.1.1
   flutter_tts: ^4.2.0
   audioplayers: ^6.0.0
   audio_service: ^0.18.17
   permission_handler: ^11.4.0
+  speech_to_text: ^7.0.0
 
   # ═══════════════════════════════════════════════════════════
-  # 📖 المصحف
+  # 📖 المصحف والتصحيح الذكي
   # ═══════════════════════════════════════════════════════════
   quran_kit: ^0.2.0
   qcf_quran: ^0.0.5
+  quran_library: ^5.0.1
 
   # ═══════════════════════════════════════════════════════════
   # 📚 الحديث
@@ -101,36 +103,25 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.1
-
 flutter:
   uses-material-design: true
 
-  # ═══════════════════════════════════════════════════════════
-  # 🔤 الخطوط
-  # ═══════════════════════════════════════════════════════════
   fonts:
     - family: Amiri
       fonts:
         - asset: assets/fonts/Amiri-Regular.ttf
 
   assets:
-    # البيانات
     - assets/data/
     - assets/data/azkar.json
     - assets/data/fatwa_library.json
-
-    # الصور
     - assets/images/
     - assets/images/backgrounds/
     - assets/images/flags/
     - assets/icon/
-
-    # الأذان
     - assets/adhan/
     - assets/adhan/raw/
     - assets/adhan/dua/
-
-    # ملف .env
     - assets/.env
 
 flutter_launcher_icons:

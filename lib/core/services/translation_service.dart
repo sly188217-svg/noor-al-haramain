@@ -49,6 +49,7 @@ class TranslationService {
   static String _cachedLang = 'ar';
   static String get cachedLang => _cachedLang;
 
+  // ✅ قاموس النصوص للواجهة (الذي كان مفقوداً)
   static const Map<String, Map<String, String>> _uiTexts = {
     'ar': {
       'app_name': 'نور الحرمين',
@@ -127,12 +128,31 @@ class TranslationService {
     _cachedLang = code;
   }
 
-  /// ✅ التوقيع الصحيح: (String lang, String key) — موقعي
+  // ✅ دالة getText التي تسبب الخطأ
   static String getText(String lang, String key) {
     return _uiTexts[lang]?[key]
         ?? _uiTexts['en']?[key]
         ?? _uiTexts['ar']?[key]
         ?? key;
+  }
+
+  static String _getEditionCode(String lang) {
+    const map = {
+      'en': 'en.sahih', 'fr': 'fr.hamidullah', 'es': 'es.cortes',
+      'tr': 'tr.diyanet', 'ur': 'ur.jalandhry', 'id': 'id.indonesian',
+      'bn': 'bn.bengali', 'fa': 'fa.ansarian', 'de': 'de.aburida',
+      'ru': 'ru.kuliev', 'zh': 'zh.jian', 'hi': 'hi.hindi',
+      'sw': 'sw.barwani', 'ml': 'ml.abdulhameed', 'ta': 'ta.tamil',
+      'te': 'te.maulana', 'so': 'so.abduh', 'ha': 'ha.gumi',
+      'yo': 'yo.shaykh', 'ig': 'ig.rwwad', 'am': 'am.sadiq',
+      'ps': 'ps.abdulwali', 'ku': 'ku.asan', 'az': 'az.mammadaliyev',
+      'uz': 'uz.sodik', 'kk': 'kk.altay', 'ms': 'ms.basmeih',
+      'th': 'th.thai', 'vi': 'vi.hassan', 'ja': 'ja.japanese',
+      'ko': 'ko.korean', 'it': 'it.piccardo', 'pt': 'pt.elhayek',
+      'nl': 'nl.keyzer', 'pl': 'pl.bielawskiego', 'uk': 'uk.drozboka',
+      'ro': 'ro.grigore', 'el': 'el.greek', 'sv': 'sv.bernstrom',
+    };
+    return map[lang] ?? 'en.sahih';
   }
 
   static Future<String?> getAyahTranslation({
@@ -142,11 +162,11 @@ class TranslationService {
   }) async {
     if (langCode == 'ar') return null;
     try {
-      final url =
-          'https://api.alquran.cloud/v1/ayah/$surahNumber:$ayahNumber/$langCode';
+      final edition = _getEditionCode(langCode);
+      final url = 'https://api.alquran.cloud/v1/ayah/$surahNumber:$ayahNumber/$edition';
       final response = await http.get(Uri.parse(url));
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        final data = jsonDecode(utf8.decode(response.bodyBytes));
         return data['data']['text'] as String?;
       }
       return null;

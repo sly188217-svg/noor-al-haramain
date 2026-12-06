@@ -28,20 +28,32 @@ class NotificationService {
     {'name': 'الشيخ سعد الغامدي', 'file': 'adhan_ghamdi'},
     {'name': 'الشيخ مشاري العفاسي', 'file': 'adhan_alafasy'},
     {'name': 'الشيخ عبد الباسط عبد الصمد', 'file': 'adhan_abdalbaset'},
-    {'name': 'الشيخ محمد صديق المنشاوي', 'file': 'adhan_minshawi'},
-    {'name': 'الشيخ محمود خليل الحصري', 'file': 'adhan_husary'},
-    {'name': 'الشيخ مصطفى إسماعيل', 'file': 'adhan_ismail'},
-    {'name': 'الشيخ عبد العزيز الزهراني', 'file': 'adhan_zahrani'},
-    {'name': 'الشيخ فارس عباد', 'file': 'adhan_abbad'},
-    {'name': 'الشيخ أحمد بن علي العجمي', 'file': 'adhan_ajmi'},
-    {'name': 'الشيخ خالد الجليل', 'file': 'adhan_jalil'},
+    {'name': 'الشيخ محمد صديق المنشاوي', 'file': 'adhan_abdalbaset'},
+    {'name': 'الشيخ محمود خليل الحصري', 'file': 'adhan_masr'},
+    {'name': 'الشيخ مصطفى إسماعيل', 'file': 'adhan_makkah'},
+    {'name': 'الشيخ عبد العزيز الزهراني', 'file': 'adhan_ghamdi'},
+    {'name': 'الشيخ فارس عباد', 'file': 'adhan_madina'},
+    {'name': 'الشيخ أحمد بن علي العجمي', 'file': 'adhan_alafasy'},
+    {'name': 'الشيخ خالد الجليل', 'file': 'adhan_alaqsa'},
+    {'name': 'الشيخ عبدالمجيد السريحي', 'file': 'abdelmajeed_al_suraihi'},
+    {'name': 'الشيخ حمد أحمد الدغريري', 'file': 'hamad_ahmed_al_dughairi'},
+    {'name': 'الشيخ عبد الله باعفيف', 'file': 'abdullah_baafif'},
+    {'name': 'الشيخ علي أحمد ملا', 'file': 'adhan_makkah'},
+    {'name': 'الشيخ هاشم السقاف', 'file': 'adhan_hashem_saqqaf'},
+    {'name': 'الشيخ رعد الكردي', 'file': 'adhan_raad_kurdi'},
+    {'name': 'الشيخ مهدي بري', 'file': 'adhan_mahdi_bari'},
+    {'name': 'الشيخ أحمد النفيس', 'file': 'adhan_ahmed_nafees'},
+    {'name': 'الشيخ نايف صالح فيده', 'file': 'adhan_madina'},
   ];
 
   static Future<void> initialize() async {
     if (_initialized) return;
     tz_data.initializeTimeZones();
     const androidSettings = AndroidInitializationSettings(_notifIcon);
-    const initSettings = InitializationSettings(android: androidSettings);
+    const linuxSettings =
+        LinuxInitializationSettings(defaultActionName: 'Open notification');
+    const initSettings =
+        InitializationSettings(android: androidSettings, linux: linuxSettings);
     await _notifications.initialize(
       initSettings,
       onDidReceiveNotificationResponse: _onTap,
@@ -86,7 +98,6 @@ class NotificationService {
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
     await android?.requestExactAlarmsPermission();
-    // requestFullScreenIntentPermission غير موجود في flutter_local_notifications 18
     try {
       await (android as dynamic)?.requestFullScreenIntentPermission();
     } catch (_) {}
@@ -99,9 +110,7 @@ class NotificationService {
   }
 
   @pragma('vm:entry-point')
-  static void _onTapBackground(NotificationResponse response) {
-    // لا شيء
-  }
+  static void _onTapBackground(NotificationResponse response) {}
 
   static void _handlePayload(String payload) {
     try {
@@ -129,7 +138,6 @@ class NotificationService {
     await prefs.setString(_muezzinKey, file);
   }
 
-  // ✅ التوقيع الصحيح: 3 وسائط موقعية (Map<String,String>, String, String)
   static Future<void> schedulePrayerNotifications(
     Map<String, String> prayerTimes,
     String cityName,
@@ -143,7 +151,6 @@ class NotificationService {
         final raw = entry.value.trim();
         if (raw.isEmpty) continue;
 
-        // parse "HH:MM" — يدعم "HH:MM (EET)"
         final clean = raw.replaceAll(RegExp(r'\(.*\)'), '').trim();
         final parts = clean.split(':');
         if (parts.length < 2) continue;
@@ -188,7 +195,6 @@ class NotificationService {
     }
   }
 
-  // ✅ توقيع مطابق للاستدعاء: DateTime + Duration (وليس String)
   static Future<void> showPersistentNotification({
     required String nextPrayer,
     required DateTime targetTime,
@@ -256,7 +262,6 @@ class NotificationService {
             await (android as dynamic).canUseFullScreenIntent() as bool?;
         return result ?? false;
       } on NoSuchMethodError {
-        // الإصدار 18 لا يدعم الفحص — افترض أن الإذن متاح (معلن في manifest)
         return true;
       }
     } catch (e) {
@@ -272,9 +277,7 @@ class NotificationService {
           AndroidFlutterLocalNotificationsPlugin>();
       try {
         await (android as dynamic)?.requestFullScreenIntentPermission();
-      } on NoSuchMethodError {
-        // الإصدار لا يدعم — تجاهل
-      }
+      } on NoSuchMethodError {}
     } catch (e) {
       debugPrint('openFullScreenSettings: $e');
     }

@@ -63,7 +63,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B132B),
+      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: const Color(0xFF1C2541),
         iconTheme: const IconThemeData(color: Color(0xFF4A90E2)),
@@ -104,7 +104,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             Text(
               '📥 جاري تحميل ${widget.book.title}',
               style: const TextStyle(
-                color: Color(0xFF0B132B),
+                color: Colors.white,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -205,7 +205,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           SelectableText(
             item.text,
             style: const TextStyle(
-              color: Color(0xFF0B132B),
+              color: Colors.white,
               fontSize: 16,
               fontFamily: 'Amiri',
               height: 1.9,
@@ -253,7 +253,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               label: const Text('إعادة المحاولة'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF4A90E2),
-                foregroundColor: Colors.black,
+                foregroundColor: Colors.white,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               ),

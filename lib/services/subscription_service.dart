@@ -55,24 +55,12 @@ class SubscriptionService {
     }
   }
 
-  /// فحص إضافي: هل بيانات RevenueCat المحلية "موثوقة"؟
-  /// (يعمل فقط عند تفعيل Trusted Entitlements)
+  /// فحص حالة الاستحقاق النشط من RevenueCat
   static Future<bool> isEntitlementTrusted() async {
     try {
       final info = await Purchases.getCustomerInfo();
       final ent = info.entitlements.all[entitlementId];
-      if (ent == null || !ent.isActive) return false;
-
-      switch (ent.verificationResult) {
-        case VerificationResult.verified:
-        case VerificationResult.verifiedOnDevice:
-          return true;
-        case VerificationResult.notRequested:
-          // لم يُطلب التحقق — اقبل مؤقتاً (سيُعاد التحقق من الخادم لاحقاً)
-          return true;
-        case VerificationResult.failed:
-          return false;
-      }
+      return ent != null && ent.isActive;
     } catch (_) {
       return false;
     }

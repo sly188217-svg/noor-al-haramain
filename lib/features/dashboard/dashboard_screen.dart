@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/providers/language_provider.dart';
 import '../../core/services/background_service.dart';
 import '../../core/services/translation_service.dart';
+import '../../core/widgets/sacred_luxury_ui.dart';
 import '../../widgets/saudi_flag.dart';
 import 'tabs/prayer_tab.dart';
 import 'tabs/quran_tab.dart';
@@ -27,12 +28,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _currentIndex = 0;
   int _currentBackground = 0;
 
-  static const Color _primary = Color(0xFF4A90E2);
-  static const Color _primaryDark = Color(0xFF2E5C8A);
-  static const Color _primaryLight = Color(0xFF64B5F6);
-  static const Color _bg = Color(0xFF0A1929);
-  static const Color _surface = Color(0xFF132F4C);
-  static const Color _surfaceDark = Color(0xFF0F2236);
+  static const Color _bg = LuxuryPalette.midnightTop;
+  static const Color _surface = Color(0xFF0F1B33);
+  static const Color _surfaceDark = Color(0xFF070E1C);
+  static const Color _gold = LuxuryPalette.goldPrimary;
+  static const Color _goldSoft = LuxuryPalette.goldSoft;
 
   @override
   void initState() {
@@ -100,9 +100,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 🎨 الشريط العلوي
-  // ═══════════════════════════════════════════════════════════
   Widget _buildCustomAppBar() {
     return Container(
       decoration: BoxDecoration(
@@ -111,19 +108,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
-        border: const Border(
-          bottom: BorderSide(color: _primary, width: 1.5),
+        border: Border(
+          bottom: BorderSide(color: _gold.withValues(alpha: 0.45), width: 1.2),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.5),
-            blurRadius: 20,
+            color: Colors.black.withValues(alpha: 0.55),
+            blurRadius: 18,
             offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: _primary.withValues(alpha: 0.2),
-            blurRadius: 30,
-            spreadRadius: -10,
           ),
         ],
       ),
@@ -132,7 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: SizedBox(
           height: 78,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
                 _buildAppLogo(),
@@ -142,9 +134,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _buildApexSecLogo(),
                 const SizedBox(width: 8),
                 const SaudiFlag(
-                  height: 42,
-                  width: 60,
-                  borderRadius: BorderRadius.all(Radius.circular(6)),
+                  height: 40,
+                  width: 58,
+                  borderRadius: BorderRadius.all(Radius.circular(8)),
                 ),
               ],
             ),
@@ -156,64 +148,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildAppLogo() {
     return Container(
-      width: 58,
-      height: 58,
+      width: 54,
+      height: 54,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: const RadialGradient(
-          colors: [_surface, _bg],
-          stops: [0.3, 1.0],
+          colors: [Color(0xFF1A2A4A), _bg],
+          stops: [0.2, 1.0],
         ),
-        border: Border.all(color: _primary, width: 2.5),
+        border: Border.all(color: _gold, width: 1.8),
         boxShadow: [
           BoxShadow(
-            color: _primary.withValues(alpha: 0.6),
-            blurRadius: 18,
-            spreadRadius: 2,
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: _gold.withValues(alpha: 0.25),
+            blurRadius: 12,
           ),
         ],
       ),
       child: const Center(
-        child: Icon(Icons.mosque, color: _primaryLight, size: 32),
+        child: Icon(Icons.mosque_rounded, color: _goldSoft, size: 28),
       ),
     );
   }
 
   Widget _buildAppName() {
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(
+        const Text(
           'نور الحرمين',
           style: TextStyle(
-            color: Color(0xFF0B132B),
-            fontSize: 17,
+            color: _goldSoft,
+            fontSize: 18,
             fontWeight: FontWeight.bold,
             fontFamily: 'Amiri',
-            shadows: [
-              Shadow(color: Color(0xFF4A90E2), blurRadius: 12),
-            ],
           ),
         ),
-        SizedBox(height: 3),
+        const SizedBox(height: 2),
         Row(
           children: [
-            SizedBox(
+            Container(
               width: 14,
               height: 1.5,
-              child: ColoredBox(color: _primaryLight),
+              color: _gold.withValues(alpha: 0.75),
             ),
-            SizedBox(width: 5),
-            Text(
+            const SizedBox(width: 6),
+            const Text(
               'NOOR AL-HARAMAIN',
               style: TextStyle(
-                color: Colors.white70,
+                color: LuxuryPalette.textMuted,
                 fontSize: 7.5,
                 letterSpacing: 1.8,
                 fontWeight: FontWeight.w600,
@@ -225,33 +208,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // 🛡️ شعار ApexSec المكبّر
   Widget _buildApexSecLogo() {
     return Container(
-      width: 90,
-      height: 62,
+      width: 84,
+      height: 54,
       decoration: BoxDecoration(
-        color: const Color(0xFF0B1A2E),
-        borderRadius: BorderRadius.circular(10),
+        color: LuxuryPalette.midnightBottom,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: _primary.withValues(alpha: 0.6),
-          width: 1.5,
+          color: _gold.withValues(alpha: 0.35),
+          width: 1.2,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: _primary.withValues(alpha: 0.4),
-            blurRadius: 14,
-            spreadRadius: 1,
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(11),
         child: Padding(
           padding: const EdgeInsets.all(2),
           child: Image.asset(
@@ -259,7 +229,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) {
               return const Center(
-                child: Icon(Icons.shield, color: _primaryLight, size: 28),
+                child: Icon(Icons.shield_rounded, color: _goldSoft, size: 24),
               );
             },
           ),
@@ -268,9 +238,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // 📱 الشريط السفلي
-  // ═══════════════════════════════════════════════════════════
   Widget _buildBottomNav(String lang) {
     return Container(
       decoration: BoxDecoration(
@@ -279,19 +246,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
-        border: const Border(
-          top: BorderSide(color: _primary, width: 1.5),
+        border: Border(
+          top: BorderSide(color: _gold.withValues(alpha: 0.4), width: 1.2),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 15,
-            offset: const Offset(0, -3),
-          ),
-          BoxShadow(
-            color: _primary.withValues(alpha: 0.15),
-            blurRadius: 20,
-            spreadRadius: -5,
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
           ),
         ],
       ),
@@ -300,42 +262,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onTap: _onTabSelected,
         type: BottomNavigationBarType.fixed,
         backgroundColor: Colors.transparent,
-        selectedItemColor: _primaryLight,
-        unselectedItemColor: Colors.white38,
-        selectedFontSize: 10,
-        unselectedFontSize: 9,
+        selectedItemColor: _goldSoft,
+        unselectedItemColor: LuxuryPalette.textMuted.withValues(alpha: 0.55),
+        selectedFontSize: 10.5,
+        unselectedFontSize: 9.5,
         elevation: 0,
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
         items: [
           BottomNavigationBarItem(
-            icon: _build3DIcon(Icons.access_time_rounded, 0),
-            activeIcon: _build3DIcon(Icons.access_time_rounded, 0, active: true),
+            icon: _buildLuxuryIcon(Icons.access_time_rounded, 0),
+            activeIcon: _buildLuxuryIcon(Icons.access_time_rounded, 0, active: true),
             label: TranslationService.getText(lang, 'nav_prayer'),
           ),
           BottomNavigationBarItem(
-            icon: _build3DIcon(Icons.menu_book_rounded, 1),
-            activeIcon: _build3DIcon(Icons.menu_book_rounded, 1, active: true),
+            icon: _buildLuxuryIcon(Icons.menu_book_rounded, 1),
+            activeIcon: _buildLuxuryIcon(Icons.menu_book_rounded, 1, active: true),
             label: TranslationService.getText(lang, 'nav_quran'),
           ),
           BottomNavigationBarItem(
-            icon: _build3DIcon(Icons.library_books_rounded, 2),
-            activeIcon:
-                _build3DIcon(Icons.library_books_rounded, 2, active: true),
+            icon: _buildLuxuryIcon(Icons.library_books_rounded, 2),
+            activeIcon: _buildLuxuryIcon(Icons.library_books_rounded, 2, active: true),
             label: TranslationService.getText(lang, 'nav_library'),
           ),
           BottomNavigationBarItem(
-            icon: _build3DIcon(Icons.live_tv_rounded, 3),
-            activeIcon: _build3DIcon(Icons.live_tv_rounded, 3, active: true),
+            icon: _buildLuxuryIcon(Icons.live_tv_rounded, 3),
+            activeIcon: _buildLuxuryIcon(Icons.live_tv_rounded, 3, active: true),
             label: TranslationService.getText(lang, 'nav_azkar'),
           ),
           BottomNavigationBarItem(
-            icon: _build3DIcon(Icons.bolt_rounded, 4),
-            activeIcon: _build3DIcon(Icons.bolt_rounded, 4, active: true),
+            icon: _buildLuxuryIcon(Icons.bolt_rounded, 4),
+            activeIcon: _buildLuxuryIcon(Icons.bolt_rounded, 4, active: true),
             label: TranslationService.getText(lang, 'nav_ai'),
           ),
           BottomNavigationBarItem(
-            icon: _build3DIcon(Icons.settings_rounded, 5),
-            activeIcon: _build3DIcon(Icons.settings_rounded, 5, active: true),
+            icon: _buildLuxuryIcon(Icons.settings_rounded, 5),
+            activeIcon: _buildLuxuryIcon(Icons.settings_rounded, 5, active: true),
             label: TranslationService.getText(lang, 'nav_settings'),
           ),
         ],
@@ -343,39 +304,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _build3DIcon(IconData icon, int index, {bool active = false}) {
+  Widget _buildLuxuryIcon(IconData icon, int index, {bool active = false}) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
+      duration: const Duration(milliseconds: 220),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         gradient: active
-            ? const LinearGradient(
-                colors: [_primaryLight, _primary, _primaryDark],
+            ? LinearGradient(
+                colors: [
+                  _gold.withValues(alpha: 0.28),
+                  _gold.withValues(alpha: 0.12),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               )
             : null,
-        color: active ? null : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: active
-            ? [
-                BoxShadow(
-                  color: _primary.withValues(alpha: 0.6),
-                  blurRadius: 12,
-                  spreadRadius: 2,
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ]
+        borderRadius: BorderRadius.circular(12),
+        border: active
+            ? Border.all(color: _gold.withValues(alpha: 0.65), width: 1)
             : null,
       ),
       child: Icon(
         icon,
-        size: active ? 24 : 22,
-        color: active ? Colors.white : Colors.white38,
+        size: active ? 23 : 21,
+        color: active ? _goldSoft : LuxuryPalette.textMuted.withValues(alpha: 0.65),
       ),
     );
   }
